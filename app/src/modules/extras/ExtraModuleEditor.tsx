@@ -5,6 +5,7 @@ import {
   EuiColorPicker,
   EuiDropdown,
   EuiSlider,
+  EuiTextInput,
   EuiToggle,
   RowsGroup,
   SectionHeader,
@@ -1011,63 +1012,488 @@ export const ExtraModuleEditor: React.FC<Props> = ({
             ...p,
             questTracker: { ...p.questTracker, ...patch },
           }));
+        const linePos = qt.showTopLine === false ? "none" : qt.topLinePos === "below" ? "below" : "above";
+        const headerColorMode = qt.headerShowClassColor ? "class" : qt.headerUseAccent !== false ? "accent" : "custom";
+        const lineColorMode = qt.lineShowClassColor ? "class" : qt.lineUseAccent !== false ? "accent" : "custom";
+        const dimAmount = qt.objDimCompleted ? Math.max(5, 100 - (qt.objDimAlpha ?? 45)) : 0;
+
         return (
           <>
-            <SectionHeader title="Quest Tracker" subtitle="Stile obiettivi, sfondo e automazioni quest" />
+            {/* 1. DISPLAY */}
+            <SectionHeader
+              title="DISPLAY — Tracker, Sfondo, Bordi & Header"
+              subtitle="EUI Quest Tracker vs Blizzard, visibilità, sfondo/gradiente, bordi, corner radius e linea header"
+            />
             <RowsGroup>
               <DualRow
-                left={
-                  <EuiSlider
-                    label="Header Font Size"
-                    value={qt.headerFontSize}
-                    min={9}
-                    max={18}
-                    onChange={(v) => setQt({ headerFontSize: v })}
-                  />
-                }
-                right={
-                  <EuiSlider
-                    label="Tracker Width (px)"
-                    value={qt.width ?? 225}
-                    min={180}
-                    max={280}
-                    onChange={(v) => setQt({ width: v })}
-                  />
-                }
+                left={<EuiToggle label="Enable Quest Tracker" value={qt.enabled !== false} onChange={(v) => setQt({ enabled: v })} />}
+                right={<EuiToggle label="Enable EUI Custom Quest Tracker" hint="Sostituisce il tracker Blizzard con quello completo EllesmereUI" value={qt.customTrackerPick !== false} onChange={(v) => setQt({ customTrackerPick: v })} />}
               />
               <DualRow
                 left={
-                  <EuiSlider
-                    label="Background Opacity (%)"
-                    value={Math.round((qt.bgAlpha ?? 0.35) * 100)}
-                    min={0}
-                    max={90}
-                    onChange={(v) => setQt({ bgAlpha: Number((v / 100).toFixed(2)) })}
+                  <EuiDropdown
+                    label="Visibility"
+                    value={qt.visibility ?? "always"}
+                    options={[
+                      { value: "always", label: "Sempre Visibile" },
+                      { value: "combat", label: "Solo In Combattimento" },
+                      { value: "ooc", label: "Solo Fuori Combattimento" },
+                      { value: "mouseover", label: "Solo Mouseover" },
+                    ]}
+                    onChange={(v) => setQt({ visibility: v })}
                   />
                 }
                 right={
-                  <EuiToggle
-                    label="Accent Colored Headers"
-                    value={qt.accentHeaders}
-                    onChange={(v) => setQt({ accentHeaders: v })}
-                  />
-                }
-              />
-              <DualRow
-                left={
-                  <EuiToggle
-                    label="Auto-Accept Quests"
-                    value={qt.autoAccept}
-                    onChange={(v) => setQt({ autoAccept: v })}
-                  />
-                }
-                right={
-                  <EuiToggle
-                    label="Hide In Raid Instances"
-                    value={qt.hideInRaidMode}
+                  <EuiDropdown
+                    label="Hide When In Raid"
+                    value={typeof qt.hideInRaidMode === "string" ? qt.hideInRaidMode : "boss"}
+                    options={[
+                      { value: "boss", label: "Durante Boss Combat (Default)" },
+                      { value: "always", label: "Sempre in Raid" },
+                      { value: "never", label: "Mai" },
+                    ]}
                     onChange={(v) => setQt({ hideInRaidMode: v })}
                   />
                 }
+              />
+              <DualRow
+                left={<EuiSlider label="Background Opacity (%)" value={Math.round((qt.bgAlpha ?? 0.45) * 100)} min={0} max={100} step={5} onChange={(v) => setQt({ bgAlpha: Number((v / 100).toFixed(2)) })} />}
+                right={
+                  <EuiColorPicker
+                    label="Background Color"
+                    value={{ r: qt.bgR ?? 0.035, g: qt.bgG ?? 0.035, b: qt.bgB ?? 0.035 }}
+                    onChange={(c) => setQt({ bgR: c.r, bgG: c.g, bgB: c.b })}
+                  />
+                }
+              />
+              <DualRow
+                left={<EuiToggle label="Background Gradient" value={Boolean(qt.bgGradientEnabled)} onChange={(v) => setQt({ bgGradientEnabled: v })} />}
+                right={
+                  <EuiColorPicker
+                    label="Background Gradient End Color"
+                    value={qt.bgGradientColor ?? { r: 0.14, g: 0.16, b: 0.28 }}
+                    disabled={!qt.bgGradientEnabled}
+                    onChange={(c) => setQt({ bgGradientColor: c })}
+                  />
+                }
+              />
+              <DualRow
+                left={<EuiToggle label="Show Background Only On Hover" value={Boolean(qt.customBgHover)} onChange={(v) => setQt({ customBgHover: v })} />}
+                right={<EuiToggle label="Fade Background In & Out" value={qt.customBgFade !== false} disabled={!qt.customBgHover} onChange={(v) => setQt({ customBgFade: v })} />}
+              />
+              <DualRow
+                left={<EuiDropdown label="Border Style" value={qt.bgBorderTexture ?? "solid"} options={BORDER_STYLES} onChange={(v) => setQt({ bgBorderTexture: v })} />}
+                right={<EuiSlider label="Border Size (0 = Off)" value={qt.bgBorderSize ?? 1} min={0} max={4} step={1} onChange={(v) => setQt({ bgBorderSize: v })} />}
+              />
+              <DualRow
+                left={
+                  <EuiDropdown
+                    label="Border Color Mode"
+                    value={qt.bgBorderColorMode ?? "custom"}
+                    disabled={(qt.bgBorderSize ?? 0) === 0}
+                    options={[
+                      { value: "custom", label: "Custom Color" },
+                      { value: "accent", label: "Accent Color" },
+                      { value: "class", label: "Class Color" },
+                    ]}
+                    onChange={(v) => setQt({ bgBorderColorMode: v })}
+                  />
+                }
+                right={
+                  <EuiColorPicker
+                    label="Border Custom Color"
+                    value={qt.bgBorderColor ?? { r: 1, g: 1, b: 1, a: 0.18 }}
+                    disabled={(qt.bgBorderSize ?? 0) === 0 || (qt.bgBorderColorMode ?? "custom") !== "custom"}
+                    onChange={(c) => setQt({ bgBorderColor: { ...c, a: qt.bgBorderColor?.a ?? 0.35 } })}
+                  />
+                }
+              />
+              <DualRow
+                left={<EuiSlider label="Corner Radius (px)" value={qt.bgCornerRadius ?? 4} min={0} max={16} step={1} onChange={(v) => setQt({ bgCornerRadius: v })} />}
+                right={<EuiToggle label="Force Quest Tracker On Screen" value={qt.forceOnScreen !== false} onChange={(v) => setQt({ forceOnScreen: v })} />}
+              />
+              <DualRow
+                left={<EuiSlider label="Header Text Size" value={qt.headerFontSize ?? 13} min={8} max={24} onChange={(v) => setQt({ headerFontSize: v })} />}
+                right={
+                  <EuiDropdown
+                    label="Header Color Mode"
+                    value={headerColorMode}
+                    options={[
+                      { value: "accent", label: "Accent Color" },
+                      { value: "class", label: "Class Color" },
+                      { value: "custom", label: "Custom Color" },
+                    ]}
+                    onChange={(v) =>
+                      setQt({
+                        headerShowClassColor: v === "class",
+                        headerUseAccent: v === "accent",
+                      })
+                    }
+                  />
+                }
+              />
+              {headerColorMode === "custom" && (
+                <DualRow
+                  left={
+                    <EuiColorPicker
+                      label="Header Custom Color"
+                      value={{ r: qt.headerR ?? 1, g: qt.headerG ?? 1, b: qt.headerB ?? 1 }}
+                      onChange={(c) => setQt({ headerR: c.r, headerG: c.g, headerB: c.b })}
+                    />
+                  }
+                  right={<div />}
+                />
+              )}
+              <DualRow
+                left={
+                  <EuiDropdown
+                    label="Header Line Position"
+                    value={linePos}
+                    options={[
+                      { value: "above", label: "Above Header" },
+                      { value: "below", label: "Below Header" },
+                      { value: "none", label: "None (Nascosta)" },
+                    ]}
+                    onChange={(v) =>
+                      setQt({
+                        showTopLine: v !== "none",
+                        topLinePos: v === "below" ? "below" : "above",
+                      })
+                    }
+                  />
+                }
+                right={<EuiSlider label="Header Line Opacity (%)" value={qt.lineAlpha ?? 85} min={0} max={100} step={5} disabled={linePos === "none"} onChange={(v) => setQt({ lineAlpha: v })} />}
+              />
+              <DualRow
+                left={
+                  <EuiDropdown
+                    label="Header Line Color Mode"
+                    value={lineColorMode}
+                    disabled={linePos === "none"}
+                    options={[
+                      { value: "accent", label: "Accent Color" },
+                      { value: "class", label: "Class Color" },
+                      { value: "custom", label: "Custom Color" },
+                    ]}
+                    onChange={(v) =>
+                      setQt({
+                        lineShowClassColor: v === "class",
+                        lineUseAccent: v === "accent",
+                      })
+                    }
+                  />
+                }
+                right={
+                  <EuiColorPicker
+                    label="Header Line Custom Color"
+                    value={{ r: qt.lineR ?? 1, g: qt.lineG ?? 1, b: qt.lineB ?? 1 }}
+                    disabled={linePos === "none" || lineColorMode !== "custom"}
+                    onChange={(c) => setQt({ lineR: c.r, lineG: c.g, lineB: c.b })}
+                  />
+                }
+              />
+              <DualRow
+                left={<EuiToggle label="Hide 'All Objectives' Header" value={qt.hideAllObjectivesHeader !== false} onChange={(v) => setQt({ hideAllObjectivesHeader: v })} />}
+                right={<EuiToggle label="Only Show In Instances" value={Boolean(qt.visOnlyInstances)} onChange={(v) => setQt({ visOnlyInstances: v })} />}
+              />
+              <DualRow
+                left={<EuiToggle label="Hide While Mounted" value={Boolean(qt.visHideMounted)} onChange={(v) => setQt({ visHideMounted: v })} />}
+                right={<EuiToggle label="Hide When No Target" value={Boolean(qt.visHideNoTarget)} onChange={(v) => setQt({ visHideNoTarget: v })} />}
+              />
+            </RowsGroup>
+
+            {/* 2. LAYOUT */}
+            <SectionHeader title="LAYOUT — Dimensioni, Crescita & Spaziatura" subtitle="Larghezza, altezza massima, scrollbar e spaziatura tra quest e obiettivi" />
+            <RowsGroup>
+              <DualRow
+                left={<EuiSlider label="Width (px)" value={qt.customWidth ?? 248} min={180} max={420} onChange={(v) => setQt({ customWidth: v })} />}
+                right={<EuiSlider label="Max Height (px)" value={qt.customMaxHeight ?? 450} min={180} max={800} step={10} onChange={(v) => setQt({ customMaxHeight: v })} />}
+              />
+              <DualRow
+                left={
+                  <EuiDropdown
+                    label="Grow Direction"
+                    value={qt.customGrowUp ? "UP" : "DOWN"}
+                    options={[
+                      { value: "DOWN", label: "Verso il Basso (Down)" },
+                      { value: "UP", label: "Verso l'Alto (Up)" },
+                    ]}
+                    onChange={(v) => setQt({ customGrowUp: v === "UP" })}
+                  />
+                }
+                right={
+                  <EuiDropdown
+                    label="Scrollbar"
+                    value={qt.customScrollbar ?? "hover"}
+                    options={[
+                      { value: "always", label: "Sempre Visibile" },
+                      { value: "hover", label: "Solo Hover" },
+                      { value: "hidden", label: "Nascosta" },
+                    ]}
+                    onChange={(v) => setQt({ customScrollbar: v })}
+                  />
+                }
+              />
+              <DualRow
+                left={<EuiSlider label="Quest Spacing (px)" value={qt.customQuestSpacing ?? 6} min={0} max={20} onChange={(v) => setQt({ customQuestSpacing: v })} />}
+                right={<EuiSlider label="Objective Spacing (px)" value={qt.customObjSpacing ?? 2} min={0} max={10} onChange={(v) => setQt({ customObjSpacing: v })} />}
+              />
+            </RowsGroup>
+
+            {/* 3. QUEST TEXT & COLORS */}
+            <SectionHeader title="QUEST TEXT — Font, Dimensioni & Colori Stato" subtitle="Font dedicato, colori titolo/completato/focused e gradiente di progresso obiettivi" />
+            <RowsGroup>
+              <DualRow
+                left={
+                  <EuiDropdown
+                    label="Quest Tracker Font"
+                    value={qt.font ?? "__global"}
+                    options={[{ value: "__global", label: "Usa Global Font Profilo" }, ...FONT_OPTIONS]}
+                    onChange={(v) => setQt({ font: v })}
+                  />
+                }
+                right={<EuiSlider label="Title Text Size" value={qt.titleFontSize ?? 12} min={8} max={24} onChange={(v) => setQt({ titleFontSize: v })} />}
+              />
+              <DualRow
+                left={<EuiSlider label="Objective Text Size" value={qt.objectiveFontSize ?? 10} min={8} max={24} onChange={(v) => setQt({ objectiveFontSize: v })} />}
+                right={
+                  <EuiColorPicker
+                    label="Quest Title Color"
+                    value={{ r: qt.titleR ?? 1, g: qt.titleG ?? 0.91, b: qt.titleB ?? 0.471 }}
+                    onChange={(c) => setQt({ titleR: c.r, titleG: c.g, titleB: c.b })}
+                  />
+                }
+              />
+              <DualRow
+                left={
+                  <EuiColorPicker
+                    label="Completed Quest Color"
+                    value={{ r: qt.completedR ?? 0.251, g: qt.completedG ?? 1, b: qt.completedB ?? 0.349 }}
+                    disabled={Boolean(qt.hideCompletedColor)}
+                    onChange={(c) => setQt({ completedR: c.r, completedG: c.g, completedB: c.b })}
+                  />
+                }
+                right={
+                  <EuiColorPicker
+                    label="Focused Quest Color"
+                    value={{ r: qt.focusR ?? 0.871, g: qt.focusG ?? 0.251, b: qt.focusB ?? 1 }}
+                    disabled={Boolean(qt.hideFocusColor)}
+                    onChange={(c) => setQt({ focusR: c.r, focusG: c.g, focusB: c.b })}
+                  />
+                }
+              />
+              <DualRow
+                left={<EuiToggle label="Disable Completed Color" value={Boolean(qt.hideCompletedColor)} onChange={(v) => setQt({ hideCompletedColor: v })} />}
+                right={<EuiToggle label="Disable Focused Color" value={Boolean(qt.hideFocusColor)} onChange={(v) => setQt({ hideFocusColor: v })} />}
+              />
+              <DualRow
+                left={<EuiToggle label="Color Objectives by Progress" hint="Sfuma il colore dell'obiettivo da Inizio → Metà → Fine" value={Boolean(qt.objProgressColor)} onChange={(v) => setQt({ objProgressColor: v })} />}
+                right={
+                  <EuiSlider
+                    label="Dim Completed Objectives (%)"
+                    value={dimAmount}
+                    min={0}
+                    max={90}
+                    step={5}
+                    onChange={(v) =>
+                      v <= 0
+                        ? setQt({ objDimCompleted: false })
+                        : setQt({ objDimCompleted: true, objDimAlpha: 100 - v })
+                    }
+                  />
+                }
+              />
+              {qt.objProgressColor && (
+                <DualRow
+                  left={
+                    <EuiColorPicker
+                      label="Progress Start Color (0%)"
+                      value={{ r: qt.objStartR ?? 0.95, g: qt.objStartG ?? 0.35, b: qt.objStartB ?? 0.35 }}
+                      onChange={(c) => setQt({ objStartR: c.r, objStartG: c.g, objStartB: c.b })}
+                    />
+                  }
+                  right={
+                    <EuiColorPicker
+                      label="Progress Halfway Color (50%)"
+                      value={{ r: qt.objMidR ?? 1, g: qt.objMidG ?? 0.82, b: qt.objMidB ?? 0.25 }}
+                      onChange={(c) => setQt({ objMidR: c.r, objMidG: c.g, objMidB: c.b })}
+                    />
+                  }
+                />
+              )}
+            </RowsGroup>
+
+            {/* 4. QUEST LIST */}
+            <SectionHeader title="QUEST LIST — Zone, Icone Dinamiche & Bottoni Oggetti" subtitle="Raggruppamento per zona, wrapping testi, icone progresso e comportamento al click" />
+            <RowsGroup>
+              <DualRow
+                left={<EuiToggle label="Group Quests by Zone" value={qt.customGroupByZone !== false} onChange={(v) => setQt({ customGroupByZone: v })} />}
+                right={<EuiSlider label="Zone Header Size" value={qt.customZoneFontSize ?? 12} min={8} max={24} disabled={qt.customGroupByZone === false} onChange={(v) => setQt({ customZoneFontSize: v })} />}
+              />
+              <DualRow
+                left={<EuiToggle label="Zone Header Accent Colored" value={qt.customZoneUseAccent !== false} disabled={qt.customGroupByZone === false} onChange={(v) => setQt({ customZoneUseAccent: v })} />}
+                right={
+                  <EuiColorPicker
+                    label="Zone Header Custom Color"
+                    value={{ r: qt.customZoneR ?? 1, g: qt.customZoneG ?? 1, b: qt.customZoneB ?? 1 }}
+                    disabled={qt.customGroupByZone === false || qt.customZoneUseAccent !== false}
+                    onChange={(c) => setQt({ customZoneR: c.r, customZoneG: c.g, customZoneB: c.b })}
+                  />
+                }
+              />
+              <DualRow
+                left={
+                  <EuiDropdown
+                    label="Quest Icons Style"
+                    hint="Dynamic riempie un anello con il progresso della quest"
+                    value={qt.customQuestIcons ?? "dynamic"}
+                    options={[
+                      { value: "dynamic", label: "Dynamic (Anello Progresso)" },
+                      { value: "blizzard", label: "Blizzard" },
+                      { value: "map", label: "Map Style" },
+                      { value: "none", label: "Nessuna" },
+                    ]}
+                    onChange={(v) => setQt({ customQuestIcons: v })}
+                  />
+                }
+                right={
+                  <EuiDropdown
+                    label="Quest Click Behavior"
+                    value={qt.customQuestClick ?? "log"}
+                    options={[
+                      { value: "log", label: "Open Quest Log" },
+                      { value: "details", label: "Open Quest Details" },
+                    ]}
+                    onChange={(v) => setQt({ customQuestClick: v })}
+                  />
+                }
+              />
+              <DualRow
+                left={<EuiToggle label="Quest Item Buttons" hint="Mostra l'icona cliccabile dell'oggetto quest accanto al titolo" value={qt.customItemButtons !== false} onChange={(v) => setQt({ customItemButtons: v })} />}
+                right={<EuiToggle label="Collapse Completed Quests" value={Boolean(qt.customCollapseCompleted)} onChange={(v) => setQt({ customCollapseCompleted: v })} />}
+              />
+              <DualRow
+                left={<EuiToggle label="Wrap Quest Names" value={qt.customWrapTitles !== false} onChange={(v) => setQt({ customWrapTitles: v })} />}
+                right={<EuiToggle label="Wrap Objectives Text" value={qt.customWrapObjectives !== false} onChange={(v) => setQt({ customWrapObjectives: v })} />}
+              />
+              <DualRow
+                left={<EuiToggle label="Flash Objective Updates" value={qt.customFlashUpdates !== false} onChange={(v) => setQt({ customFlashUpdates: v })} />}
+                right={<EuiToggle label="Show Blizzard Native Icons" value={Boolean(qt.showQuestIcons)} onChange={(v) => setQt({ showQuestIcons: v })} />}
+              />
+            </RowsGroup>
+
+            {/* 5. TRACKING, SORTING & FILTERS */}
+            <SectionHeader title="TRACKING — Ordinamento, Filtri & Notifiche" subtitle="Ordine quest, filtri automatici per zona/livello/giornaliere, chat party e suoni" />
+            <RowsGroup>
+              <DualRow
+                left={
+                  <EuiDropdown
+                    label="Sort Quests By"
+                    value={qt.questSortMode ?? "log"}
+                    options={[
+                      { value: "log", label: "Quest Log Order" },
+                      { value: "zone", label: "Zone" },
+                      { value: "distance", label: "Distance (Più vicine)" },
+                      { value: "level", label: "Level" },
+                      { value: "progress", label: "Progress (%)" },
+                      { value: "name", label: "Name (A-Z)" },
+                      { value: "type", label: "Quest Type" },
+                    ]}
+                    onChange={(v) => setQt({ questSortMode: v })}
+                  />
+                }
+                right={
+                  <EuiDropdown
+                    label="Completed Quests Placement"
+                    value={qt.questSortCompleted ?? "mixed"}
+                    options={[
+                      { value: "mixed", label: "Mixed In" },
+                      { value: "top", label: "In Alto (Top)" },
+                      { value: "bottom", label: "In Basso (Bottom)" },
+                    ]}
+                    onChange={(v) => setQt({ questSortCompleted: v })}
+                  />
+                }
+              />
+              <DualRow
+                left={<EuiToggle label="Filter Quests" value={Boolean(qt.filterEnabled)} onChange={(v) => setQt({ filterEnabled: v })} />}
+                right={<EuiToggle label="Current Zone Only" disabled={!qt.filterEnabled} value={Boolean(qt.filterZone)} onChange={(v) => setQt({ filterZone: v })} />}
+              />
+              <DualRow
+                left={<EuiToggle label="Hide Completed Quests" disabled={!qt.filterEnabled} value={Boolean(qt.filterCompleted)} onChange={(v) => setQt({ filterCompleted: v })} />}
+                right={<EuiToggle label="Hide Low Level Quests" disabled={!qt.filterEnabled} value={Boolean(qt.filterTrivial)} onChange={(v) => setQt({ filterTrivial: v })} />}
+              />
+              <DualRow
+                left={<EuiToggle label="Hide Daily & Weekly Quests" disabled={!qt.filterEnabled} value={Boolean(qt.filterRepeatable)} onChange={(v) => setQt({ filterRepeatable: v })} />}
+                right={<EuiToggle label="Show Filter Toggle On Header" value={Boolean(qt.filterHeaderToggle)} onChange={(v) => setQt({ filterHeaderToggle: v })} />}
+              />
+              <DualRow
+                left={<EuiToggle label="Auto Track Zone Quests" value={Boolean(qt.autoTrackZone)} onChange={(v) => setQt({ autoTrackZone: v })} />}
+                right={<EuiToggle label="Announce Progress In Party Chat" value={Boolean(qt.announceProgress)} onChange={(v) => setQt({ announceProgress: v })} />}
+              />
+              <DualRow
+                left={
+                  <EuiDropdown
+                    label="Objective Complete Sound"
+                    value={qt.soundObjective ?? "none"}
+                    options={[
+                      { value: "none", label: "Nessuno" },
+                      { value: "peon", label: "Peon: Work Work" },
+                      { value: "chime", label: "Ellesmere Chime" },
+                      { value: "blizzard", label: "Blizzard Ping" },
+                    ]}
+                    onChange={(v) => setQt({ soundObjective: v })}
+                  />
+                }
+                right={
+                  <EuiDropdown
+                    label="Quest Complete Sound"
+                    value={qt.soundQuest ?? "none"}
+                    options={[
+                      { value: "none", label: "Nessuno" },
+                      { value: "peon_done", label: "Peon: Work Complete!" },
+                      { value: "fanfare", label: "Quest Fanfare" },
+                      { value: "blizzard", label: "Blizzard Complete" },
+                    ]}
+                    onChange={(v) => setQt({ soundQuest: v })}
+                  />
+                }
+              />
+            </RowsGroup>
+
+            {/* 6. EXTRAS & QoL */}
+            <SectionHeader title="EXTRAS — Auto-Accept, Auto-Turn-In, Hotkey & Wowhead" subtitle="Automazioni NPC, Shift-skip, tasto rapido oggetto quest e link Wowhead" />
+            <RowsGroup>
+              <DualRow
+                left={<EuiToggle label="Auto Accept Quests" value={Boolean(qt.autoAccept)} onChange={(v) => setQt({ autoAccept: v })} />}
+                right={<EuiToggle label="Auto Turn In Quests" value={Boolean(qt.autoTurnIn)} onChange={(v) => setQt({ autoTurnIn: v })} />}
+              />
+              <DualRow
+                left={<EuiToggle label="Prevent Multi-Quest Accept" disabled={!qt.autoAccept} value={qt.autoAcceptPreventMulti !== false} onChange={(v) => setQt({ autoAcceptPreventMulti: v })} />}
+                right={<EuiToggle label="Hold Shift To Skip Auto-Accept" disabled={!qt.autoAccept} value={qt.autoAcceptShiftSkip !== false} onChange={(v) => setQt({ autoAcceptShiftSkip: v })} />}
+              />
+              <DualRow
+                left={<EuiToggle label="Ignore Low Level Quests" disabled={!qt.autoAccept} value={Boolean(qt.autoAcceptIgnoreTrivial)} onChange={(v) => setQt({ autoAcceptIgnoreTrivial: v })} />}
+                right={<EuiToggle label="Ignore Older Expansion Quests" disabled={!qt.autoAccept} value={Boolean(qt.autoAcceptIgnoreOldExpansion)} onChange={(v) => setQt({ autoAcceptIgnoreOldExpansion: v })} />}
+              />
+              <DualRow
+                left={<EuiToggle label="Hold Shift To Skip Auto-Turn-In" disabled={!qt.autoTurnIn} value={qt.autoTurnInShiftSkip !== false} onChange={(v) => setQt({ autoTurnInShiftSkip: v })} />}
+                right={<EuiToggle label="Auto Pick Repeatable Item Turn-Ins" disabled={!qt.autoTurnIn} value={Boolean(qt.autoTurnInPickItems)} onChange={(v) => setQt({ autoTurnInPickItems: v })} />}
+              />
+              <DualRow
+                left={
+                  <EuiTextInput
+                    label="Quest Item Hotkey"
+                    placeholder="es. ALT-Q o F5"
+                    value={qt.questItemHotkey ?? ""}
+                    onChange={(v) => setQt({ questItemHotkey: v })}
+                  />
+                }
+                right={<EuiToggle label="Wowhead Quest Links (Right-Click)" value={Boolean(qt.wowheadQuestLinks)} onChange={(v) => setQt({ wowheadQuestLinks: v })} />}
+              />
+              <DualRow
+                left={<EuiToggle label="Wowhead: Use Client Language" disabled={!qt.wowheadQuestLinks} value={Boolean(qt.wowheadQuestClientLanguage)} onChange={(v) => setQt({ wowheadQuestClientLanguage: v })} />}
+                right={<EuiToggle label="Wowhead: Jump Directly To Comments" disabled={!qt.wowheadQuestLinks} value={Boolean(qt.wowheadQuestComments)} onChange={(v) => setQt({ wowheadQuestComments: v })} />}
               />
             </RowsGroup>
           </>

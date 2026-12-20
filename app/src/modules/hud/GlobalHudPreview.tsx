@@ -565,78 +565,231 @@ export const GlobalHudPreview: React.FC<GlobalHudPreviewProps> = ({
         </div>
 
         {/* 3. QUEST TRACKER & MYTHIC+ TIMER (Right Side) */}
-        <div
-          {...wrapProps("questtracker", "Quest Tracker & M+ Timer", {
-            top: mmSize + 44,
-            right: 16,
-            width: Math.max(185, Math.min(260, qt.width ?? 220)),
-            padding: "8px 10px",
-            background: `rgba(10, 12, 18, ${qt.bgAlpha ?? 0.38})`,
-            borderRadius: 4,
-            border: "1px solid rgba(255,255,255,0.08)",
-            display: "flex",
-            flexDirection: "column",
-            gap: 8,
-            zIndex: 18,
-          }, "top right")}
-        >
-          {renderBadge("questtracker", "Quest Tracker & M+ Timer")}
-          {mt.enabled && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span
-                  style={{
-                    fontSize: 11.5,
-                    fontWeight: 800,
-                    color: mt.titleUseAccent ? "var(--eui-accent)" : "#fff",
-                    textShadow: WOW_OUTLINE,
-                  }}
-                >
-                  {mt.showKeyLevelOnTimer ? "+14 " : ""}
-                  {mt.showDungeonName ? "Icecrown Spire" : "Mythic+"}
-                </span>
-                <span style={{ fontSize: 11, fontWeight: 800, color: "#4ade80", textShadow: WOW_OUTLINE }}>
-                  18:42 / 32:00
-                </span>
-              </div>
-              <div style={{ height: 7, background: "rgba(0,0,0,0.65)", border: "1px solid #000", overflow: "hidden" }}>
-                <div style={{ width: "58%", height: "100%", background: rgbToCss(mt.timerBarColor) }} />
-              </div>
-              {mt.showEnemyBar && (
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <div style={{ flex: 1, height: 6, background: "rgba(0,0,0,0.65)", border: "1px solid #000" }}>
-                    <div style={{ width: "78%", height: "100%", background: rgbToCss(mt.enemyBarColor) }} />
-                  </div>
-                  <span style={{ fontSize: 9.5, fontWeight: 700, color: "#fff", textShadow: WOW_OUTLINE }}>78.4%</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+        {qt.enabled !== false && (() => {
+          const qtFont =
+            qt.font && qt.font !== "__global"
+              ? `'${qt.font}', 'Expressway', sans-serif`
+              : fontFamily;
+          const qtBgStart = `rgba(${Math.round((qt.bgR ?? 0.035) * 255)}, ${Math.round((qt.bgG ?? 0.035) * 255)}, ${Math.round((qt.bgB ?? 0.035) * 255)}, ${qt.bgAlpha ?? 0.45})`;
+          const qtBgEnd = qt.bgGradientColor
+            ? `rgba(${Math.round(qt.bgGradientColor.r * 255)}, ${Math.round(qt.bgGradientColor.g * 255)}, ${Math.round(qt.bgGradientColor.b * 255)}, ${qt.bgAlpha ?? 0.45})`
+            : qtBgStart;
+          const qtBgCss = qt.bgGradientEnabled
+            ? `linear-gradient(180deg, ${qtBgStart}, ${qtBgEnd})`
+            : qtBgStart;
+          const qtBorderSize = qt.bgBorderSize ?? 1;
+          const qtBorderColor =
+            qt.bgBorderColorMode === "accent"
+              ? "var(--eui-accent)"
+              : qt.bgBorderColorMode === "class"
+                ? clsInfo.color
+                : qt.bgBorderColor
+                  ? `rgba(${Math.round(qt.bgBorderColor.r * 255)}, ${Math.round(qt.bgBorderColor.g * 255)}, ${Math.round(qt.bgBorderColor.b * 255)}, ${qt.bgBorderColor.a ?? 0.35})`
+                  : "rgba(255,255,255,0.16)";
+          const qtHeaderCol = qt.headerShowClassColor
+            ? clsInfo.color
+            : qt.headerUseAccent !== false
+              ? "var(--eui-accent)"
+              : rgbToCss({ r: qt.headerR ?? 1, g: qt.headerG ?? 1, b: qt.headerB ?? 1 });
+          const qtLineCol = qt.lineShowClassColor
+            ? clsInfo.color
+            : qt.lineUseAccent !== false
+              ? "var(--eui-accent)"
+              : rgbToCss({ r: qt.lineR ?? 1, g: qt.lineG ?? 1, b: qt.lineB ?? 1 });
+          const qtZoneCol =
+            qt.customZoneUseAccent !== false
+              ? "var(--eui-accent)"
+              : rgbToCss({ r: qt.customZoneR ?? 1, g: qt.customZoneG ?? 1, b: qt.customZoneB ?? 1 });
+          const titleCol = rgbToCss({ r: qt.titleR ?? 1, g: qt.titleG ?? 0.91, b: qt.titleB ?? 0.471 });
+          const doneCol = qt.hideCompletedColor
+            ? titleCol
+            : rgbToCss({ r: qt.completedR ?? 0.251, g: qt.completedG ?? 1, b: qt.completedB ?? 0.349 });
+          const focusCol = qt.hideFocusColor
+            ? titleCol
+            : rgbToCss({ r: qt.focusR ?? 0.871, g: qt.focusG ?? 0.251, b: qt.focusB ?? 1 });
+          const objMidCol = qt.objProgressColor
+            ? rgbToCss({ r: qt.objMidR ?? 1, g: qt.objMidG ?? 0.82, b: qt.objMidB ?? 0.25 })
+            : "#cbd5e1";
+          const objStartCol = qt.objProgressColor
+            ? rgbToCss({ r: qt.objStartR ?? 0.95, g: qt.objStartG ?? 0.35, b: qt.objStartB ?? 0.35 })
+            : "#cbd5e1";
+          const doneObjAlpha = qt.objDimCompleted ? (qt.objDimAlpha ?? 45) / 100 : 1;
+          const topLineEl = qt.showTopLine !== false && (
             <div
               style={{
-                fontSize: qt.headerFontSize ?? 12,
-                fontWeight: 800,
-                color: qt.accentHeaders ? "var(--eui-accent)" : "#fbbf24",
-                textShadow: WOW_OUTLINE,
-                borderBottom: "1px solid rgba(255,255,255,0.12)",
-                paddingBottom: 2,
+                height: 2,
+                background: qtLineCol,
+                opacity: (qt.lineAlpha ?? 85) / 100,
+                borderRadius: 1,
               }}
+            />
+          );
+          const renderQuestIcon = (pct: number, focused?: boolean) => {
+            if (qt.customQuestIcons === "none") return null;
+            if (qt.customQuestIcons === "dynamic") {
+              return (
+                <span
+                  style={{
+                    width: 11,
+                    height: 11,
+                    borderRadius: "50%",
+                    border: `2px solid ${focused ? focusCol : pct >= 100 ? doneCol : titleCol}`,
+                    background: pct >= 100 ? doneCol : `conic-gradient(${titleCol} ${pct}%, transparent ${pct}%)`,
+                    display: "inline-block",
+                    flexShrink: 0,
+                  }}
+                />
+              );
+            }
+            return (
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 900,
+                  color: pct >= 100 ? doneCol : focused ? focusCol : titleCol,
+                  flexShrink: 0,
+                }}
+              >
+                {pct >= 100 ? "✓" : "!"}
+              </span>
+            );
+          };
+
+          return (
+            <div
+              {...wrapProps("questtracker", "Quest Tracker & M+ Timer", {
+                top: mmSize + 44,
+                right: 16,
+                width: Math.max(185, Math.min(310, Math.round((qt.customWidth ?? 248) * 0.94))),
+                padding: "8px 10px",
+                background: qtBgCss,
+                borderRadius: qt.bgCornerRadius ?? 4,
+                border: qtBorderSize > 0 ? `${qtBorderSize}px solid ${qtBorderColor}` : "none",
+                display: "flex",
+                flexDirection: "column",
+                gap: 7,
+                fontFamily: qtFont,
+                zIndex: 18,
+              }, "top right")}
             >
-              Obiettivi Quest
+              {renderBadge("questtracker", "Quest Tracker & M+ Timer")}
+              {mt.enabled && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: 800,
+                        color: mt.titleUseAccent ? "var(--eui-accent)" : "#fff",
+                        textShadow: WOW_OUTLINE,
+                      }}
+                    >
+                      {mt.showKeyLevelOnTimer ? "+14 " : ""}
+                      {mt.showDungeonName ? "Icecrown Spire" : "Mythic+"}
+                    </span>
+                    <span style={{ fontSize: 11, fontWeight: 800, color: "#4ade80", textShadow: WOW_OUTLINE }}>
+                      18:42 / 32:00
+                    </span>
+                  </div>
+                  <div style={{ height: 7, background: "rgba(0,0,0,0.65)", border: "1px solid #000", overflow: "hidden" }}>
+                    <div style={{ width: "58%", height: "100%", background: rgbToCss(mt.timerBarColor) }} />
+                  </div>
+                  {mt.showEnemyBar && (
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <div style={{ flex: 1, height: 6, background: "rgba(0,0,0,0.65)", border: "1px solid #000" }}>
+                        <div style={{ width: "78%", height: "100%", background: rgbToCss(mt.enemyBarColor) }} />
+                      </div>
+                      <span style={{ fontSize: 9.5, fontWeight: 700, color: "#fff", textShadow: WOW_OUTLINE }}>78.4%</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div style={{ display: "flex", flexDirection: "column", gap: Math.max(2, Math.min(12, qt.customQuestSpacing ?? 5)) }}>
+                {qt.topLinePos !== "below" && topLineEl}
+                <div
+                  style={{
+                    fontSize: qt.headerFontSize ?? 13,
+                    fontWeight: 800,
+                    color: qtHeaderCol,
+                    textShadow: WOW_OUTLINE,
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                  }}
+                >
+                  <span>Quests</span>
+                  {qt.filterHeaderToggle && (
+                    <span style={{ fontSize: 9, opacity: 0.75, color: "#cbd5e1" }}>[Filter]</span>
+                  )}
+                </div>
+                {qt.topLinePos === "below" && topLineEl}
+
+                {qt.customGroupByZone !== false && (
+                  <div
+                    style={{
+                      fontSize: qt.customZoneFontSize ?? 11.5,
+                      fontWeight: 700,
+                      color: qtZoneCol,
+                      textShadow: WOW_OUTLINE,
+                      opacity: 0.92,
+                    }}
+                  >
+                    Icecrown Citadel
+                  </div>
+                )}
+
+                {/* Focused Quest */}
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 6 }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: qt.customObjSpacing ?? 2, flex: 1 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: qt.titleFontSize ?? 12, fontWeight: 700, color: focusCol, textShadow: WOW_OUTLINE }}>
+                      {renderQuestIcon(65, true)}
+                      <span>La Caduta del Re dei Lich</span>
+                    </div>
+                    <div style={{ paddingLeft: 14, fontSize: qt.objectiveFontSize ?? 10, color: objMidCol, textShadow: WOW_OUTLINE }}>
+                      • Frammenti del Gelo (4/6)
+                    </div>
+                    <div style={{ paddingLeft: 14, fontSize: qt.objectiveFontSize ?? 10, color: objStartCol, textShadow: WOW_OUTLINE }}>
+                      • Sconfiggi Kel&apos;Thuzad (0/1)
+                    </div>
+                  </div>
+                  {qt.customItemButtons !== false && (
+                    <div
+                      style={{
+                        width: 22,
+                        height: 22,
+                        borderRadius: 2,
+                        background: "linear-gradient(135deg,#2563eb,#1e1b4b)",
+                        border: "1px solid #93c5fd",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexShrink: 0,
+                        marginTop: 2,
+                      }}
+                      title="Quest Item Button"
+                    >
+                      <Sparkles size={12} color="#e0f2fe" />
+                    </div>
+                  )}
+                </div>
+
+                {/* Completed Quest */}
+                <div style={{ display: "flex", flexDirection: "column", gap: qt.customObjSpacing ?? 2 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: qt.titleFontSize ?? 12, fontWeight: 700, color: doneCol, textShadow: WOW_OUTLINE }}>
+                    {renderQuestIcon(100)}
+                    <span>Assalto alla Cittadella</span>
+                  </div>
+                  {!qt.customCollapseCompleted && (
+                    <div style={{ paddingLeft: 14, fontSize: qt.objectiveFontSize ?? 10, color: doneCol, opacity: doneObjAlpha, textShadow: WOW_OUTLINE }}>
+                      • Lord Marrowgar sconfitto (1/1)
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
-            <div style={{ fontSize: qt.bodyFontSize ?? 10.5, color: "#f8fafc", textShadow: WOW_OUTLINE }}>
-              • Sconfiggi Lord Marrowgar (1/1)
-            </div>
-            <div style={{ fontSize: qt.bodyFontSize ?? 10.5, color: "#cbd5e1", textShadow: WOW_OUTLINE }}>
-              • Sconfiggi Kel&apos;Thuzad (0/1)
-            </div>
-            <div style={{ fontSize: qt.bodyFontSize ?? 10.5, color: "#cbd5e1", textShadow: WOW_OUTLINE }}>
-              • Frammenti del Gelo (4/6)
-            </div>
-          </div>
-        </div>
+          );
+        })()}
 
         {/* 4. ENEMY NAMEPLATES (Upper-Center 3D Combat Area) */}
         <div

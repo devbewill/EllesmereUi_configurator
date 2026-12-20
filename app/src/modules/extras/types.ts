@@ -258,15 +258,136 @@ export interface MinimapConfig {
 
 export interface QuestTrackerConfig {
   questTracker: {
-    headerFontSize: number;
-    bodyFontSize?: number;
-    accentHeaders: boolean;
-    autoAccept: boolean;
-    autoTurnInShiftSkip: boolean;
-    hideInRaidMode: boolean;
+    // Display & Visibility
+    enabled: boolean;
+    customTrackerPick?: boolean;
+    useBlizzardStyle?: boolean;
+    useClassicStyle?: boolean;
+    forceOnScreen: boolean;
+    visibility: "always" | "combat" | "ooc" | "mouseover";
+    hideInRaidMode: "always" | "boss" | "never";
     visOnlyInstances: boolean;
-    bgAlpha?: number;
-    width?: number;
+    visHideMounted: boolean;
+    visHideNoTarget: boolean;
+    visHideNoEnemy: boolean;
+    visHideHousing: boolean;
+    skinHeaders: boolean;
+    showQuestIcons: boolean;
+    hideAllObjectivesHeader?: boolean;
+
+    // Background, Border & Corner Radius
+    bgR: number;
+    bgG: number;
+    bgB: number;
+    bgAlpha: number;
+    bgGradientEnabled?: boolean;
+    bgGradientColor?: RGBColor;
+    customBgHover?: boolean;
+    customBgFade?: boolean;
+    bgBorderTexture?: string;
+    bgBorderSize?: number;
+    bgBorderColorMode?: "custom" | "accent" | "class";
+    bgBorderColor?: RGBColor;
+    bgCornerRadius?: number;
+
+    // Header & Line
+    headerFontSize: number;
+    headerShowClassColor?: boolean;
+    headerUseAccent?: boolean;
+    headerR?: number;
+    headerG?: number;
+    headerB?: number;
+    showTopLine: boolean;
+    topLinePos?: "above" | "below";
+    lineAlpha?: number;
+    lineShowClassColor?: boolean;
+    lineUseAccent?: boolean;
+    lineR?: number;
+    lineG?: number;
+    lineB?: number;
+
+    // Layout (EUI Custom Tracker)
+    customWidth?: number;
+    customMaxHeight?: number;
+    customGrowUp?: boolean;
+    customScrollbar?: "always" | "hover" | "hidden";
+    customQuestSpacing?: number;
+    customObjSpacing?: number;
+
+    // Quest Text & Colors
+    font?: string;
+    titleFontSize: number;
+    objectiveFontSize: number;
+    titleR: number;
+    titleG: number;
+    titleB: number;
+    completedR: number;
+    completedG: number;
+    completedB: number;
+    focusR: number;
+    focusG: number;
+    focusB: number;
+    hideFocusColor?: boolean;
+    hideCompletedColor?: boolean;
+    objProgressColor?: boolean;
+    objStartR?: number;
+    objStartG?: number;
+    objStartB?: number;
+    objMidR?: number;
+    objMidG?: number;
+    objMidB?: number;
+    objEndR?: number;
+    objEndG?: number;
+    objEndB?: number;
+    objDimCompleted?: boolean;
+    objDimAlpha?: number;
+
+    // Quest List (EUI Custom Tracker)
+    customGroupByZone?: boolean;
+    customZoneFontSize?: number;
+    customZoneUseAccent?: boolean;
+    customZoneR?: number;
+    customZoneG?: number;
+    customZoneB?: number;
+    customWrapTitles?: boolean;
+    customWrapObjectives?: boolean;
+    customItemButtons?: boolean;
+    customFlashUpdates?: boolean;
+    customCollapseCompleted?: boolean;
+    customQuestIcons?: "none" | "blizzard" | "map" | "dynamic";
+    customQuestClick?: "details" | "log";
+
+    // Tracking, Sorting & Filters
+    questSortMode?: string;
+    questSortCompleted?: "mixed" | "top" | "bottom";
+    questSortThenBy?: string;
+    filterEnabled?: boolean;
+    filterZone?: boolean;
+    filterCompleted?: boolean;
+    filterTrivial?: boolean;
+    filterRepeatable?: boolean;
+    filterHeaderToggle?: boolean;
+    autoTrackZone?: boolean;
+    announceProgress?: boolean;
+    soundObjective?: string;
+    soundQuest?: string;
+
+    // Extras & QoL
+    autoAccept: boolean;
+    autoAcceptPreventMulti: boolean;
+    autoAcceptShiftEnable?: boolean;
+    autoAcceptShiftSkip: boolean;
+    autoAcceptIgnoreTrivial?: boolean;
+    autoAcceptIgnoreOldExpansion?: boolean;
+    autoTurnIn: boolean;
+    autoTurnInShiftEnable?: boolean;
+    autoTurnInShiftSkip: boolean;
+    autoTurnInPickItems?: boolean;
+    questItemHotkey?: string;
+    wowheadQuestLinks?: boolean;
+    wowheadQuestClientLanguage?: boolean;
+    wowheadQuestComments?: boolean;
+
     [key: string]: any;
   };
   [key: string]: any;
