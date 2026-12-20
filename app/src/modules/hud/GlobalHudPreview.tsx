@@ -19,7 +19,12 @@ import type { NameplatesProfile, NameplateSimState } from "../nameplates/types.t
 import { WOW_CLASSES } from "../unitFrames/catalog.ts";
 import type { PreviewSimulationState, UnitFramesProfile } from "../unitFrames/types.ts";
 import { UnitFrameRenderer } from "../unitFrames/UnitFramePreview.tsx";
-import { computeHudWidgetScale } from "./displayPresets.ts";
+import {
+  GAME_RESOLUTIONS,
+  computeHudWidgetScale,
+  computeVirtualViewport,
+  type GameResolutionKey,
+} from "./displayPresets.ts";
 
 export type HudTargetModule = "unitframes" | "nameplates" | ExtraModuleId;
 export type HudBackdropKind = "world" | "raid" | "dark";
@@ -31,6 +36,7 @@ interface GlobalHudPreviewProps {
   profileGlobals?: ProfileGlobals;
   ufSim: PreviewSimulationState;
   npSim: NameplateSimState;
+  resolution?: GameResolutionKey;
   uiScale?: number;
   backdrop?: HudBackdropKind;
   onChangeBackdrop?: (b: HudBackdropKind) => void;
@@ -84,14 +90,17 @@ export const GlobalHudPreview: React.FC<GlobalHudPreviewProps> = ({
   profileGlobals,
   ufSim,
   npSim,
-  uiScale = 0.5333,
+  resolution = "4k",
+  uiScale = 0.4,
   backdrop = "world",
   interactive = true,
   compact = false,
   highlightModule = null,
   onSelectModule,
 }) => {
-  const widgetScale = computeHudWidgetScale(uiScale);
+  const widgetScale = computeHudWidgetScale(resolution, uiScale);
+  const resSpec = GAME_RESOLUTIONS[resolution] ?? GAME_RESOLUTIONS["4k"];
+  const vp = computeVirtualViewport(resolution, uiScale);
   const hostRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.75);
   const [hoveredMod, setHoveredMod] = useState<HudTargetModule | null>(null);
@@ -323,6 +332,41 @@ export const GlobalHudPreview: React.FC<GlobalHudPreviewProps> = ({
           ...backdropStyle,
         }}
       >
+        {/* Live Resolution & Virtual Viewport Telemetry Pill */}
+        {!compact && (
+          <div
+            style={{
+              position: "absolute",
+              top: 10,
+              left: 16,
+              padding: "3px 9px",
+              borderRadius: 4,
+              background: "rgba(10, 12, 18, 0.72)",
+              border: "1px solid rgba(255,255,255,0.14)",
+              color: "#e2e8f0",
+              fontSize: 10.5,
+              fontWeight: 700,
+              letterSpacing: "0.02em",
+              pointerEvents: "none",
+              zIndex: 30,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            <span style={{ color: "var(--eui-accent)" }}>{resSpec.shortLabel}</span>
+            <span>
+              {resSpec.width}×{resSpec.height}
+            </span>
+            <span style={{ opacity: 0.7 }}>•</span>
+            <span>Scale {uiScale.toFixed(2)}</span>
+            <span style={{ opacity: 0.7 }}>•</span>
+            <span style={{ opacity: 0.85 }}>
+              UI Virtuale {vp.virtualW}×{vp.virtualH} (PP {vp.ppMult.toFixed(2)}×)
+            </span>
+          </div>
+        )}
+
         {/* 1. AURA & BUFF REMINDERS (Top-Center) */}
         {(ar.raidBuffs?.enabled || ar.consumables?.enabled) && (
           <div

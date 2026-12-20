@@ -27,6 +27,7 @@ interface Props {
   profileGlobals?: ProfileGlobals;
   ufSim: PreviewSimulationState;
   npSim: NameplateSimState;
+  resolution: import("../hud/displayPresets.ts").GameResolutionKey;
   uiScale: number;
   backdrop: HudBackdropKind;
   onChangeBackdrop: (b: HudBackdropKind) => void;
@@ -98,6 +99,7 @@ export const ExtraModuleEditor: React.FC<Props> = ({
   profileGlobals,
   ufSim,
   npSim,
+  resolution,
   uiScale,
   backdrop,
   onChangeBackdrop,
@@ -1341,6 +1343,7 @@ export const ExtraModuleEditor: React.FC<Props> = ({
             profileGlobals={profileGlobals}
             ufSim={ufSim}
             npSim={npSim}
+            resolution={resolution}
             uiScale={uiScale}
             backdrop={backdrop}
             highlightModule={moduleId}

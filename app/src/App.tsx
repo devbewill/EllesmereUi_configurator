@@ -484,6 +484,7 @@ export const App: React.FC = () => {
               onChange={(e) => handleChangeResolution(e.target.value as GameResolutionKey)}
               style={{ fontWeight: 700, fontSize: 11 }}
             >
+              <option value="5k">5K (5120×2880)</option>
               <option value="4k">4K (3840×2160)</option>
               <option value="2k">2K (2560×1440)</option>
               <option value="1080p">1080p (1920×1080)</option>
@@ -784,6 +785,7 @@ export const App: React.FC = () => {
                   profileGlobals={profileGlobals}
                   ufSim={sim}
                   npSim={npSim}
+                  resolution={resolution}
                   uiScale={uiScale}
                   backdrop={hudBackdrop}
                   onChangeBackdrop={setHudBackdrop}
@@ -976,6 +978,7 @@ export const App: React.FC = () => {
               profileGlobals={profileGlobals}
               ufSim={sim}
               npSim={npSim}
+              resolution={resolution}
               uiScale={uiScale}
               backdrop={hudBackdrop}
               onChangeBackdrop={setHudBackdrop}

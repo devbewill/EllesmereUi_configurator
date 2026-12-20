@@ -20,6 +20,7 @@ interface Props {
   profileGlobals?: ProfileGlobals;
   ufSim: PreviewSimulationState;
   npSim: NameplateSimState;
+  resolution: import("./displayPresets.ts").GameResolutionKey;
   uiScale: number;
   backdrop: HudBackdropKind;
   onChangeBackdrop: (b: HudBackdropKind) => void;
@@ -35,6 +36,7 @@ export const GlobalPresetGalleryPanel: React.FC<Props> = ({
   profileGlobals,
   ufSim,
   npSim,
+  resolution,
   uiScale,
   backdrop,
   onChangeBackdrop,
@@ -188,6 +190,7 @@ export const GlobalPresetGalleryPanel: React.FC<Props> = ({
             profileGlobals={presetGlobals}
             ufSim={{ ...ufSim, jiberishIconPack: preset.jiberishIconPack ?? "none" }}
             npSim={npSim}
+            resolution={resolution}
             uiScale={uiScale}
             backdrop={backdrop}
             interactive={false}

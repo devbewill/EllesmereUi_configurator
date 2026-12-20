@@ -144,7 +144,7 @@ export const InGameOverviewPanel: React.FC<Props> = ({
               Risoluzione Schermo:
             </span>
             <div className="eui-segmented">
-              {(["4k", "2k", "1080p"] as GameResolutionKey[]).map((key) => {
+              {(["5k", "4k", "2k", "1080p"] as GameResolutionKey[]).map((key) => {
                 const r = GAME_RESOLUTIONS[key];
                 return (
                   <button
@@ -221,6 +221,7 @@ export const InGameOverviewPanel: React.FC<Props> = ({
           profileGlobals={profileGlobals}
           ufSim={ufSim}
           npSim={npSim}
+          resolution={resolution}
           uiScale={uiScale}
           backdrop={backdrop}
           interactive={true}

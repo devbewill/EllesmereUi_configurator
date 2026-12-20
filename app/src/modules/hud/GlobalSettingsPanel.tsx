@@ -121,6 +121,7 @@ export const GlobalSettingsPanel: React.FC<Props> = ({
             profileGlobals={profileGlobals}
             ufSim={ufSim}
             npSim={npSim}
+            resolution={resolution}
             uiScale={uiScale}
             backdrop={backdrop}
             onSelectModule={onSelectModule}
@@ -171,6 +172,7 @@ export const GlobalSettingsPanel: React.FC<Props> = ({
                 hint="Imposta automaticamente lo UI Scale consigliato per quella risoluzione"
                 value={resolution}
                 options={[
+                  { value: "5k", label: "5K Retina (5120×2880)" },
                   { value: "4k", label: "4K UHD (3840×2160) — Default" },
                   { value: "2k", label: "2K QHD (2560×1440)" },
                   { value: "1080p", label: "Full HD (1920×1080)" },
