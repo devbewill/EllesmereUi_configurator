@@ -1,0 +1,14 @@
+# macOS
+.DS_Store
+
+# Webapp dependencies & build artifacts
+app/node_modules/
+app/dist/
+app/*.tsbuildinfo
+*.log
+
+# Third-party WoW addon reference folders (local source reference only)
+EllesmereUI-10.2.1/
+JiberishIcons/
+JiberishMedia/
+WoWScrnShot_*.jpg

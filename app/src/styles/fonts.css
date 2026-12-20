@@ -1,0 +1,48 @@
+/* ============================================================================
+ * EllesmereUI Bundled Fonts (exact mappings from EllesmereUI_Fonts.lua)
+ * ============================================================================ */
+@font-face { font-family: "Expressway";          src: url("/media/fonts/EUI Highway.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Expressway Bold";     src: url("/media/fonts/EUI Highway Black.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Expressway CAPS";     src: url("/media/fonts/EUI Highway Caps.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Avant Garde";         src: url("/media/fonts/EUI Geometric.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Arial Bold";          src: url("/media/fonts/EUI Grotesk Bold.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Poppins";             src: url("/media/fonts/Poppins.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Fira Sans Medium";    src: url("/media/fonts/FiraSans Medium.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Arial Narrow";        src: url("/media/fonts/Arial Narrow.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Barlow Condensed";    src: url("/media/fonts/Barlow Condensed.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Changa";              src: url("/media/fonts/Changa.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Cinzel Decorative";   src: url("/media/fonts/Cinzel Decorative.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Exo";                 src: url("/media/fonts/Exo.otf") format("opentype"); font-display: swap; }
+@font-face { font-family: "Fira Sans Bold";      src: url("/media/fonts/FiraSans Bold.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Fira Sans Light";     src: url("/media/fonts/FiraSans Light.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Future X Black";      src: url("/media/fonts/EUI Geometric Black.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Gotham Narrow Ultra"; src: url("/media/fonts/EUI Narrow Heavy.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Gotham Narrow";       src: url("/media/fonts/EUI Narrow Sans.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Russo One";           src: url("/media/fonts/Russo One.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Ubuntu";              src: url("/media/fonts/Ubuntu.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Homespun";            src: url("/media/fonts/Homespun.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "HWT Artz";            src: url("/media/fonts/EUI Poster Caps.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "KMT Kimberley";       src: url("/media/fonts/EUI Rounded Block.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "KMT Ninja Naruto";    src: url("/media/fonts/KMT Ninja Naruto.ttf") format("truetype"); font-display: swap; }
+
+/* ============================================================================
+ * JiberishMedia SharedMedia Fonts (exact names from JiberishMedia/Media.lua)
+ * ============================================================================ */
+@font-face { font-family: "LuckiestGuy";       src: url("/media/jiberish-fonts/LuckiestGuy.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "SigmarOne";         src: url("/media/jiberish-fonts/SigmarOne.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "BowlbyOne";         src: url("/media/jiberish-fonts/BowlbyOne.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "ProtestStrike";     src: url("/media/jiberish-fonts/ProtestStrike.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Fredoka";           src: url("/media/jiberish-fonts/Fredoka.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Catamaran-Black";   src: url("/media/jiberish-fonts/Catamaran-Black.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Changa-ExtraBold";  src: url("/media/jiberish-fonts/Changa-ExtraBold.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Raleway-Black";     src: url("/media/jiberish-fonts/Raleway-Black.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "SpaceGrotesk-Bold"; src: url("/media/jiberish-fonts/SpaceGrotesk-Bold.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Urbanist-Black";    src: url("/media/jiberish-fonts/Urbanist-Black.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "TacOne";            src: url("/media/jiberish-fonts/TacOne.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "GasoekOne";         src: url("/media/jiberish-fonts/GasoekOne.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "RussoOne";          src: url("/media/jiberish-fonts/RussoOne.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Poppins-Black";     src: url("/media/jiberish-fonts/Poppins-Black.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Rubik-BlackItalic"; src: url("/media/jiberish-fonts/Rubik-BlackItalic.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Rubik-Black";       src: url("/media/jiberish-fonts/Rubik-Black.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Rubik-Bold";        src: url("/media/jiberish-fonts/Rubik-Bold.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Rubik-Regular";     src: url("/media/jiberish-fonts/Rubik-Regular.ttf") format("truetype"); font-display: swap; }
