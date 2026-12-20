@@ -11,6 +11,7 @@ import {
 import {
   AURA_ANCHOR_OPTIONS,
   BORDER_STYLES,
+  CLASS_THEME_SUB_OPTIONS,
   CORNER_POS_OPTIONS,
   HEALTH_TEXT_CONTENT_OPTIONS,
   PORTRAIT_STYLE_OPTIONS,
@@ -20,7 +21,7 @@ import {
   SIMPLE_AURA_SIDE_OPTIONS,
 } from "./catalog.ts";
 import type { ProfileGlobals } from "../../codec/profileCodec.ts";
-import { UnitPreviewStage } from "./UnitFramePreview.tsx";
+import { UnitPreviewStage, type PreviewComponentSelection } from "./UnitFramePreview.tsx";
 import type { PreviewSimulationState, UnitFramesProfile } from "./types.ts";
 
 interface Props {
@@ -44,6 +45,26 @@ export const BossFramesPanel: React.FC<Props> = ({
   const set = (k: string, v: any) => onUpdateBoss({ [k]: v });
   const enabled = profile.enabledFrames?.boss !== false;
 
+  const handleSelectComponent = (sel: PreviewComponentSelection) => {
+    const map: Partial<Record<PreviewComponentSelection["section"], string>> = {
+      health: "boss-health",
+      "text-left": "boss-health",
+      "text-right": "boss-health",
+      "text-center": "boss-health",
+      power: "boss-power",
+      auras: "boss-auras",
+      castbar: "boss-cast",
+      portrait: "boss-cast",
+      extras: "boss-cast",
+    };
+    const el = document.getElementById(map[sel.section] ?? "boss-display");
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.classList.remove("eui-section-flash");
+    void el.offsetWidth;
+    el.classList.add("eui-section-flash");
+  };
+
   return (
     <div className="eui-panel-split">
       <div className="eui-pinned-dock">
@@ -54,6 +75,7 @@ export const BossFramesPanel: React.FC<Props> = ({
             profileGlobals={profileGlobals}
             sim={sim}
             onSimChange={onSimChange}
+            onSelectComponent={handleSelectComponent}
             title="Live Preview — Boss Frame (Boss 1–5)"
           />
         </div>
@@ -62,7 +84,7 @@ export const BossFramesPanel: React.FC<Props> = ({
       <div className="eui-scroll-content">
         <div className="eui-content-inner">
 
-      <SectionHeader title="DISPLAY" subtitle="Boss 1–5" />
+      <SectionHeader id="boss-display" title="DISPLAY" subtitle="Boss 1–5" />
       <RowsGroup>
         <DualRow
           left={
@@ -166,7 +188,7 @@ export const BossFramesPanel: React.FC<Props> = ({
         />
       </RowsGroup>
 
-      <SectionHeader title="HEALTH BAR & TEXT" />
+      <SectionHeader id="boss-health" title="HEALTH BAR & TEXT" />
       <RowsGroup>
         <DualRow
           left={
@@ -225,7 +247,7 @@ export const BossFramesPanel: React.FC<Props> = ({
         />
       </RowsGroup>
 
-      <SectionHeader title="POWER BAR" />
+      <SectionHeader id="boss-power" title="POWER BAR" />
       <RowsGroup>
         <DualRow
           left={
@@ -268,7 +290,7 @@ export const BossFramesPanel: React.FC<Props> = ({
         />
       </RowsGroup>
 
-      <SectionHeader title="BUFFS AND DEBUFFS" />
+      <SectionHeader id="boss-auras" title="BUFFS AND DEBUFFS" />
       <RowsGroup>
         <DualRow
           left={
@@ -328,7 +350,7 @@ export const BossFramesPanel: React.FC<Props> = ({
         />
       </RowsGroup>
 
-      <SectionHeader title="CAST BAR & INDICATORS" />
+      <SectionHeader id="boss-cast" title="CAST BAR & INDICATORS" />
       <RowsGroup>
         <DualRow
           left={
@@ -392,7 +414,24 @@ export const BossFramesPanel: React.FC<Props> = ({
               onChange={(v) => onUpdateBoss({ showPortrait: v !== "none", portraitStyle: v })}
             />
           }
-          right={<div />}
+          right={
+            <EuiDropdown
+              label="Stile Icone Portrait"
+              disabled={!s.showPortrait || s.portraitStyle === "none"}
+              value={s.portraitMode === "class" ? (s.classThemeStyle ?? "glyph") : "none"}
+              options={[
+                { value: "none", label: "Portrait 2D / 3D" },
+                ...CLASS_THEME_SUB_OPTIONS,
+              ]}
+              onChange={(v) => {
+                if (v === "none") {
+                  onUpdateBoss({ portraitMode: "2d" });
+                } else {
+                  onUpdateBoss({ portraitMode: "class", classThemeStyle: v });
+                }
+              }}
+            />
+          }
         />
       </RowsGroup>
         </div>

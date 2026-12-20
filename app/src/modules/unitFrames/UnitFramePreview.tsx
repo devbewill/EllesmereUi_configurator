@@ -1,10 +1,31 @@
 import React from "react";
 import { Shield, Swords, Crown, Skull, Flame, Smile } from "lucide-react";
 import type { ProfileGlobals } from "../../codec/profileCodec.ts";
-import { BAR_TEXTURES, JIBERISH_ICON_PACKS, WOW_CLASSES } from "./catalog.ts";
+import { BAR_TEXTURES, WOW_CLASSES } from "./catalog.ts";
 import type { AllUnitKey, PreviewSimulationState, UnitFramesProfile, UnitSettings } from "./types.ts";
 import { rgbToCss } from "../../components/eui/Widgets.tsx";
 import { ClassIconSprite } from "../../components/eui/ClassIconSprite.tsx";
+
+export type PreviewComponentSection =
+  | "health"
+  | "power"
+  | "portrait"
+  | "text-left"
+  | "text-right"
+  | "text-center"
+  | "text-extra"
+  | "castbar"
+  | "classres"
+  | "textbar"
+  | "auras"
+  | "extras"
+  | "absorbs";
+
+export interface PreviewComponentSelection {
+  section: PreviewComponentSection;
+  label: string;
+  unitKey: AllUnitKey;
+}
 
 interface UnitFrameRendererProps {
   unitKey: AllUnitKey;
@@ -13,6 +34,8 @@ interface UnitFrameRendererProps {
   sim: PreviewSimulationState;
   scale?: number;
   compact?: boolean;
+  onSelectComponent?: (sel: PreviewComponentSelection) => void;
+  onHoverComponent?: (label: string | null) => void;
 }
 
 const REACTION_COLORS = {
@@ -22,7 +45,7 @@ const REACTION_COLORS = {
 };
 
 const UNIT_SAMPLE_NAMES: Record<AllUnitKey, string> = {
-  player: "Jiberish",
+  player: "Rog Ness",
   target: "Uxkid",
   focus: "Doomguard",
   boss: "Kel'Thuzad",
@@ -122,8 +145,8 @@ function resolveTextContent(
 
   switch (content) {
     case "name": return name;
-    case "nametotarget": return `${name} > Menace`;
-    case "targetname": return "Menace";
+    case "nametotarget": return `${name} > Rog Ness`;
+    case "targetname": return "Rog Ness";
     case "levelname": return `${level}${clsSuffix} ${name}`;
     case "namelevel": return `${name} ${level}${clsSuffix}`;
     case "level": return `${level}${clsSuffix}`;
@@ -266,7 +289,26 @@ export const UnitFrameRenderer: React.FC<UnitFrameRendererProps> = ({
   sim,
   scale = 1,
   compact = false,
+  onSelectComponent,
+  onHoverComponent,
 }) => {
+  const interactive = !!onSelectComponent;
+  const hitProps = (section: PreviewComponentSection, label: string) =>
+    interactive
+      ? {
+          className: "eui-pv-hit",
+          title: `Clicca per modificare: ${label}`,
+          onClick: (e: React.MouseEvent) => {
+            e.stopPropagation();
+            onSelectComponent({ section, label, unitKey });
+          },
+          onMouseEnter: (e: React.MouseEvent) => {
+            e.stopPropagation();
+            onHoverComponent?.(`${unitKey.toUpperCase()} → ${label}`);
+          },
+          onMouseLeave: () => onHoverComponent?.(null),
+        }
+      : {};
   const s: UnitSettings = profile[unitKey] ?? {};
   const clsInfo = WOW_CLASSES[sim.playerClass] ?? WOW_CLASSES.MAGE;
 
@@ -450,8 +492,11 @@ export const UnitFrameRenderer: React.FC<UnitFrameRendererProps> = ({
       fontWeight: 700,
       lineHeight: 1,
       letterSpacing: "0.01em",
-      pointerEvents: "none",
-      zIndex: 20,
+      pointerEvents: interactive ? "auto" : "none",
+      cursor: interactive ? "pointer" : undefined,
+      padding: interactive ? "2px 3px" : undefined,
+      borderRadius: 3,
+      zIndex: 25,
     };
 
     if (prefix === "leftText") {
@@ -478,7 +523,24 @@ export const UnitFrameRenderer: React.FC<UnitFrameRendererProps> = ({
       }
     }
 
-    return <span style={pos}>{text}</span>;
+    const sectionMap: Record<typeof prefix, PreviewComponentSection> = {
+      leftText: "text-left",
+      rightText: "text-right",
+      centerText: "text-center",
+      extraText: "text-extra",
+    };
+    const labelMap: Record<typeof prefix, string> = {
+      leftText: "Left Text",
+      rightText: "Right Text",
+      centerText: "Center Text",
+      extraText: "Extra Text",
+    };
+
+    return (
+      <span style={pos} {...hitProps(sectionMap[prefix], labelMap[prefix])}>
+        {text}
+      </span>
+    );
   };
 
   // Power bar anchored directly in `health` coordinate space (UnitPreview_Options.lua:2850-2999)
@@ -552,7 +614,10 @@ export const UnitFrameRenderer: React.FC<UnitFrameRendererProps> = ({
       whiteSpace: "nowrap",
       lineHeight: 1,
       zIndex: 24,
-      pointerEvents: "none",
+      pointerEvents: interactive ? "auto" : "none",
+      cursor: interactive ? "pointer" : undefined,
+      padding: interactive ? "1px 3px" : undefined,
+      borderRadius: 3,
       top: ph / 2 - ppOy,
       transform: "translateY(-50%)",
     };
@@ -573,11 +638,13 @@ export const UnitFrameRenderer: React.FC<UnitFrameRendererProps> = ({
         {/* Power bar clipped box */}
         {ph > 0 && (
           <div
+            {...hitProps("power", "Power Bar")}
             style={{
               position: "absolute",
               inset: 0,
               backgroundColor: s.powerBgPowerColored ? `${pColor}44` : "#111113",
               overflow: "hidden",
+              cursor: interactive ? "pointer" : undefined,
               ...pBorderCss,
             }}
           >
@@ -610,7 +677,11 @@ export const UnitFrameRenderer: React.FC<UnitFrameRendererProps> = ({
           </div>
         )}
         {/* Power text non-clipped overlay (allows powerPercentX = 50 to float outside!) */}
-        {pText && <span style={ppPosStyle}>{pText}</span>}
+        {pText && (
+          <span style={ppPosStyle} {...hitProps("power", "Power Text")}>
+            {pText}
+          </span>
+        )}
       </div>
     );
   };
@@ -621,7 +692,12 @@ export const UnitFrameRenderer: React.FC<UnitFrameRendererProps> = ({
 
     const portraitClassToken = isPlayer ? sim.playerClass : isTarget ? "HUNTER" : "WARLOCK";
     const useIconPortrait = s.portraitMode === "class" || sim.jiberishIconPack !== "none";
-    const activeIconPack = sim.jiberishIconPack !== "none" ? sim.jiberishIconPack : (s.classThemeStyle ?? "modern");
+    const activeIconPack =
+      s.portraitMode === "class"
+        ? (s.classThemeStyle ?? (sim.jiberishIconPack !== "none" ? sim.jiberishIconPack : "glyph"))
+        : sim.jiberishIconPack !== "none"
+          ? sim.jiberishIconPack
+          : (s.classThemeStyle ?? "glyph");
 
     if (pAttached) {
       const attStyle: React.CSSProperties = {
@@ -635,7 +711,7 @@ export const UnitFrameRenderer: React.FC<UnitFrameRendererProps> = ({
         zIndex: 6,
       };
       return (
-        <div style={attStyle}>
+        <div style={{ ...attStyle, cursor: interactive ? "pointer" : undefined }} {...hitProps("portrait", "Portrait")}>
           {useIconPortrait ? (
             <div style={{ width: "100%", height: "100%", background: "#141210", display: "flex", alignItems: "center", justifyContent: "center" }}>
               <ClassIconSprite
@@ -695,6 +771,7 @@ export const UnitFrameRenderer: React.FC<UnitFrameRendererProps> = ({
     return (
       <div style={outerPos}>
         <div
+          {...hitProps("portrait", "Portrait")}
           style={{
             position: "absolute",
             left: padInset,
@@ -702,6 +779,8 @@ export const UnitFrameRenderer: React.FC<UnitFrameRendererProps> = ({
             width: visDim,
             height: visDim,
             overflow: "hidden",
+            pointerEvents: interactive ? "auto" : "none",
+            cursor: interactive ? "pointer" : undefined,
             border: s.detachedPortraitBorder !== false ? `${detBorderW}px solid ${detBorderCol}` : undefined,
             boxShadow: `0 2px 10px rgba(0,0,0,0.8)${s.detachedPortraitInnerShadow ? ", inset 0 0 12px rgba(0,0,0,0.9)" : ""}`,
             ...shapeClip,
@@ -733,6 +812,7 @@ export const UnitFrameRenderer: React.FC<UnitFrameRendererProps> = ({
       : rgbToCss(s.classPowerCustomColor ?? { r: 1, g: 0.82, b: 0 });
     return (
       <div
+        {...hitProps("classres", "Class Resource")}
         style={{
           display: "flex",
           gap: cpSpacing,
@@ -740,6 +820,7 @@ export const UnitFrameRenderer: React.FC<UnitFrameRendererProps> = ({
           padding: 1,
           background: rgbToCss(s.classPowerBgColor ?? { r: 0.082, g: 0.082, b: 0.082 }),
           border: "1px solid #000",
+          cursor: interactive ? "pointer" : undefined,
           transform: `translate(${Number(s.classPowerBarX ?? 0)}px, ${-Number(s.classPowerBarY ?? 0)}px)`,
           marginBottom: cpPos === "above" || cpPos === "top" ? 4 : 0,
           marginTop: cpPos === "bottom" ? 4 : 0,
@@ -774,11 +855,13 @@ export const UnitFrameRenderer: React.FC<UnitFrameRendererProps> = ({
     const rightTxt = resolveTextContent(s.btbRightContent, s.btbRightCustomFormat, unitKey, profile, sim);
     return (
       <div
+        {...hitProps("textbar", "Text Bar")}
         style={{
           width: btbW,
           height: btbH,
           backgroundColor: rgbToCss(s.btbBgColor ?? { r: 0.2, g: 0.2, b: 0.2 }, s.btbBgOpacity ?? 1),
           border: "1px solid #000",
+          cursor: interactive ? "pointer" : undefined,
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -849,7 +932,7 @@ export const UnitFrameRenderer: React.FC<UnitFrameRendererProps> = ({
     }
 
     return (
-      <div style={posStyle}>
+      <div style={{ ...posStyle, cursor: interactive ? "pointer" : undefined }} {...hitProps("auras", kind === "buff" ? "Buffs" : "Debuffs")}>
         {Array.from({ length: count }).map((_, i) => (
           <div
             key={i}
@@ -913,11 +996,13 @@ export const UnitFrameRenderer: React.FC<UnitFrameRendererProps> = ({
 
         {/* Health Bar Clipped Surface + Border */}
         <div
+          {...hitProps("health", "Health Bar")}
           style={{
             position: "absolute",
             inset: 0,
             backgroundColor: missingBgCss,
             overflow: "hidden",
+            cursor: interactive ? "pointer" : undefined,
             zIndex: 2,
             ...frameBorderCss,
           }}
@@ -1048,11 +1133,13 @@ export const UnitFrameRenderer: React.FC<UnitFrameRendererProps> = ({
         {/* Indicators (non-clipped overlay) */}
         {sim.inCombat && s.combatIndicatorStyle && s.combatIndicatorStyle !== "none" && (
           <div
+            {...hitProps("extras", "Combat Indicator")}
             style={{
               position: "absolute",
               left: 6,
               bottom: 4,
               transform: `translate(${Number(s.combatIndicatorX ?? 0)}px, ${-Number(s.combatIndicatorY ?? 0)}px)`,
+              cursor: interactive ? "pointer" : undefined,
               zIndex: 22,
               color: rgbToCss(s.combatIndicatorCustomColor ?? { r: 1, g: 1, b: 1 }),
               filter: "drop-shadow(0 1px 2px #000)",
@@ -1060,7 +1147,7 @@ export const UnitFrameRenderer: React.FC<UnitFrameRendererProps> = ({
           >
             {s.combatIndicatorStyle === "class" ? (
               <ClassIconSprite
-                pack={sim.jiberishIconPack !== "none" ? sim.jiberishIconPack : (s.classThemeStyle ?? "modern")}
+                pack={sim.jiberishIconPack !== "none" ? sim.jiberishIconPack : (s.classThemeStyle ?? "glyph")}
                 classToken={isPlayer ? sim.playerClass : "HUNTER"}
                 size={Math.min(22, Math.max(12, Number(s.combatIndicatorSize ?? 16) * 0.85))}
               />
@@ -1181,12 +1268,14 @@ export const UnitFrameRenderer: React.FC<UnitFrameRendererProps> = ({
       {/* Cast Bar */}
       {showCast && (
         <div
+          {...hitProps("castbar", "Cast Bar")}
           style={{
             marginTop: 10,
             display: "flex",
             alignItems: "center",
             width: castW,
             height: castH,
+            cursor: interactive ? "pointer" : undefined,
             backgroundColor: "#100e0d",
             ...(s.castBorderCustom
               ? getBorderShadow(
@@ -1307,6 +1396,7 @@ interface StageProps {
   onSimChange: (patch: Partial<PreviewSimulationState>) => void;
   title?: string;
   allowDuo?: boolean;
+  onSelectComponent?: (sel: PreviewComponentSelection) => void;
 }
 
 export const UnitPreviewStage: React.FC<StageProps> = ({
@@ -1317,11 +1407,14 @@ export const UnitPreviewStage: React.FC<StageProps> = ({
   onSimChange,
   title,
   allowDuo = false,
+  onSelectComponent,
 }) => {
   const [duoMode, setDuoMode] = React.useState(false);
+  const [darkCanvas, setDarkCanvas] = React.useState(false);
+  const [hoveredPart, setHoveredPart] = React.useState<string | null>(null);
 
   return (
-    <div className="eui-preview-stage">
+    <div className={`eui-preview-stage ${darkCanvas ? "dark-canvas" : ""}`}>
       <div className="eui-preview-toolbar">
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span
@@ -1340,9 +1433,9 @@ export const UnitPreviewStage: React.FC<StageProps> = ({
               fontSize: 10,
               padding: "1px 6px",
               borderRadius: 3,
-              background: "rgba(255,255,255,0.06)",
-              color: "rgba(255,255,255,0.65)",
-              border: "1px solid rgba(255,255,255,0.1)",
+              background: "var(--eui-bg-button)",
+              color: "var(--eui-text-dim)",
+              border: "1px solid var(--eui-border-strong)",
             }}
           >
             Font: {profileGlobals?.fonts?.global || "Expressway"}
@@ -1360,49 +1453,25 @@ export const UnitPreviewStage: React.FC<StageProps> = ({
             </button>
           )}
 
+          <button
+            type="button"
+            className={`eui-mini-chip ${darkCanvas ? "active" : ""}`}
+            onClick={() => setDarkCanvas((d) => !d)}
+            title="Simula lo sfondo scuro in-game dietro lo unit frame"
+          >
+            {darkCanvas ? "Sfondo Scuro" : "Sfondo Chiaro"}
+          </button>
+
           <label style={{ display: "flex", alignItems: "center", gap: 5 }}>
             <span>Classe</span>
             <select
+              className="eui-inline-select"
               value={sim.playerClass}
               onChange={(e) => onSimChange({ playerClass: e.target.value })}
-              style={{
-                background: "#1a1816",
-                color: WOW_CLASSES[sim.playerClass]?.color ?? "#fff",
-                border: "1px solid rgba(255,255,255,0.18)",
-                borderRadius: 3,
-                padding: "2px 6px",
-                fontFamily: "var(--eui-font)",
-                fontSize: 11,
-              }}
             >
               {Object.entries(WOW_CLASSES).map(([k, v]) => (
-                <option key={k} value={k} style={{ color: v.color, background: "#14110e" }}>
+                <option key={k} value={k}>
                   {v.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label style={{ display: "flex", alignItems: "center", gap: 5 }}>
-            <span>Icons</span>
-            <select
-              value={sim.jiberishIconPack}
-              onChange={(e) => onSimChange({ jiberishIconPack: e.target.value })}
-              style={{
-                background: "#1a1816",
-                color: "#fff",
-                border: "1px solid rgba(255,255,255,0.18)",
-                borderRadius: 3,
-                padding: "2px 6px",
-                fontFamily: "var(--eui-font)",
-                fontSize: 11,
-                maxWidth: 138,
-              }}
-            >
-              <option value="none" style={{ background: "#14110e" }}>Default (Portrait/EUI)</option>
-              {JIBERISH_ICON_PACKS.map((p) => (
-                <option key={p.value} value={p.value} style={{ background: "#14110e" }}>
-                  {p.label.replace(" (Jiberish)", "")}
                 </option>
               ))}
             </select>
@@ -1468,11 +1537,41 @@ export const UnitPreviewStage: React.FC<StageProps> = ({
       <div className="eui-preview-canvas">
         {duoMode && allowDuo ? (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 44, flexWrap: "wrap" }}>
-            <UnitFrameRenderer unitKey="player" profile={profile} profileGlobals={profileGlobals} sim={sim} scale={1.0} />
-            <UnitFrameRenderer unitKey="target" profile={profile} profileGlobals={profileGlobals} sim={sim} scale={1.0} />
+            <UnitFrameRenderer
+              unitKey="player"
+              profile={profile}
+              profileGlobals={profileGlobals}
+              sim={sim}
+              scale={1.0}
+              onSelectComponent={onSelectComponent}
+              onHoverComponent={setHoveredPart}
+            />
+            <UnitFrameRenderer
+              unitKey="target"
+              profile={profile}
+              profileGlobals={profileGlobals}
+              sim={sim}
+              scale={1.0}
+              onSelectComponent={onSelectComponent}
+              onHoverComponent={setHoveredPart}
+            />
           </div>
         ) : (
-          <UnitFrameRenderer unitKey={unitKey} profile={profile} profileGlobals={profileGlobals} sim={sim} scale={1.12} />
+          <UnitFrameRenderer
+            unitKey={unitKey}
+            profile={profile}
+            profileGlobals={profileGlobals}
+            sim={sim}
+            scale={1.12}
+            onSelectComponent={onSelectComponent}
+            onHoverComponent={setHoveredPart}
+          />
+        )}
+
+        {onSelectComponent && (
+          <div className={`eui-pv-hint-pill ${hoveredPart ? "active" : ""}`}>
+            {hoveredPart ? `Clicca per modificare: ${hoveredPart}` : "Click-to-Edit: clicca su Health, Power, Portrait o Testi"}
+          </div>
         )}
       </div>
     </div>

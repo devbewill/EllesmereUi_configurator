@@ -25,11 +25,13 @@ console.log(`OK! kind=${p.kind}, version=${p.version}, client=${p.client}, profi
 console.log(`Addons (${p.addonNames.length}): ${p.addonNames.join(", ")}`);
 console.log(`Stats: ${p.stats.encodedChars} chars -> ${p.stats.compressedBytes} compressed B -> ${p.stats.serializedBytes} Lua B`);
 
-console.log("\n=== 2. Pure Round-Trip (no edits) ===");
+console.log("\n=== 2. Pure Round-Trip (no edits — UnitFrames + Nameplates) ===");
 const ufCopy = structuredClone(p.unitFramesRaw!);
+const npCopy = structuredClone(p.nameplatesRaw!);
 const reEncoded = exportEllesmereString({
   basePayload: p,
   unitFramesData: ufCopy,
+  nameplatesData: npCopy,
   mode: "preserve",
   client: p.client,
 });
@@ -114,4 +116,56 @@ if (!decodedPartial.ok) {
 console.log(
   `OK! Partial export: ${partialStr.length} chars, kind=${decodedPartial.payload.kind}, client=${decodedPartial.payload.client}, addons=[${decodedPartial.payload.addonNames.join(",")}]`
 );
+
+console.log("\n=== 5. Mutate Nameplates & Verify Non-NP Addons Untouched ===");
+const editedNP = structuredClone(p.nameplatesRaw!) as Record<string, any>;
+const prevNpW = editedNP.healthBarWidth;
+editedNP.healthBarWidth = 24;
+editedNP.healthBarHeight = 20;
+editedNP.showTargetArrows = true;
+editedNP.targetScale = 115;
+
+const npMutatedStr = exportEllesmereString({
+  basePayload: p,
+  nameplatesData: editedNP,
+  mode: "preserve",
+  client: "forever",
+});
+const decodedNP = decodeEllesmereString(npMutatedStr);
+if (!decodedNP.ok) {
+  console.error("NP MUTATED RE-DECODE FAILED:", decodedNP.error);
+  process.exit(1);
+}
+const np5 = decodedNP.payload.nameplatesRaw as Record<string, any>;
+if (np5.healthBarWidth !== 24 || np5.healthBarHeight !== 20 || np5.targetScale !== 115) {
+  console.error("Nameplates mutation was not preserved!");
+  process.exit(1);
+}
+for (const addon of p.addonNames) {
+  if (addon === "EllesmereUINameplates") continue;
+  const a1 = getAddon(p.rawRoot, addon);
+  const a5 = getAddon(decodedNP.payload.rawRoot, addon);
+  if (!luaDeepEqual(a1, a5)) {
+    console.error(`Untouched addon ${addon} drifted during Nameplates export!`);
+    process.exit(1);
+  }
+}
+console.log(`OK! healthBarWidth changed ${prevNpW} -> 24; all ${p.addonNames.length - 1} other addons 100% bit-exact!`);
+
+console.log("\n=== 6. Nameplates-Only Partial Export ===");
+const npPartialStr = exportEllesmereString({
+  basePayload: p,
+  nameplatesData: editedNP,
+  mode: "nameplates_only",
+  client: "forever",
+});
+const decodedNpPartial = decodeEllesmereString(npPartialStr);
+if (!decodedNpPartial.ok || decodedNpPartial.payload.addonNames.join(",") !== "EllesmereUINameplates") {
+  console.error("NP PARTIAL RE-DECODE FAILED");
+  process.exit(1);
+}
+console.log(
+  `OK! NP Partial export: ${npPartialStr.length} chars, addons=[${decodedNpPartial.payload.addonNames.join(",")}]`
+);
+
 console.log("\nALL CODEC TESTS PASSED!");

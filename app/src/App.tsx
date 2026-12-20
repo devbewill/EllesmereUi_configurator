@@ -14,6 +14,15 @@ import {
   Palette,
   Layers,
   MessageSquare,
+  Sun,
+  Moon,
+  Wand2,
+  Monitor,
+  Compass,
+  ScrollText,
+  BarChart3,
+  Gauge,
+  Settings,
 } from "lucide-react";
 import type { ClientKind, DecodedEllesmerePayload, ProfileGlobals } from "./codec/profileCodec.ts";
 import { EUI_THEMES } from "./modules/unitFrames/catalog.ts";
@@ -23,6 +32,39 @@ import { BossFramesPanel } from "./modules/unitFrames/BossFramesPanel.tsx";
 import { MiniFramesPanel } from "./modules/unitFrames/MiniFramesPanel.tsx";
 import { AuraBarsPanel } from "./modules/unitFrames/AuraBarsPanel.tsx";
 import { UnlockCanvas } from "./modules/unitFrames/UnlockCanvas.tsx";
+import { PresetGalleryPanel } from "./modules/unitFrames/PresetGalleryPanel.tsx";
+import {
+  BUILTIN_PRESETS,
+  loadCustomPresets,
+  saveCustomPresets,
+  type UnitFramePreset,
+} from "./modules/unitFrames/presets.ts";
+import { createNameplatesDefaults, mergeNameplatesWithDefaults } from "./modules/nameplates/defaults.ts";
+import { defaultNameplateSimState } from "./modules/nameplates/NameplatePreview.tsx";
+import { NameplatesWorkspace } from "./modules/nameplates/NameplatesWorkspace.tsx";
+import type { NameplatePreset } from "./modules/nameplates/presets.ts";
+import type {
+  NameplatesProfile,
+  NameplatesSubPage,
+  NameplateSimState,
+} from "./modules/nameplates/types.ts";
+import { createExtraModulesDefaults, mergeExtraModulesWithDefaults } from "./modules/extras/defaults.ts";
+import { ExtraModuleEditor } from "./modules/extras/ExtraModuleEditor.tsx";
+import type { ExtraModuleId, ExtraModulesState } from "./modules/extras/types.ts";
+import type { HudBackdropKind, HudTargetModule } from "./modules/hud/GlobalHudPreview.tsx";
+import { InGameOverviewPanel } from "./modules/hud/InGameOverviewPanel.tsx";
+import { GlobalSettingsPanel } from "./modules/hud/GlobalSettingsPanel.tsx";
+import {
+  GAME_RESOLUTIONS,
+  detectResolutionKey,
+  type GameResolutionKey,
+} from "./modules/hud/displayPresets.ts";
+import { GlobalPresetGalleryPanel } from "./modules/hud/GlobalPresetGalleryPanel.tsx";
+import {
+  getBuiltInGlobalPresets,
+  loadCustomGlobalPresets,
+  type GlobalUiPreset,
+} from "./modules/hud/globalPresets.ts";
 import { ImportExportModal } from "./components/ImportExportModal.tsx";
 import type {
   EUIThemeKey,
@@ -34,10 +76,10 @@ import type {
   UnitFramesSubPage,
 } from "./modules/unitFrames/types.ts";
 
-type ActiveModule = "unitframes" | "nameplates";
+type ActiveModule = "hud" | "presets" | "global" | "unitframes" | "nameplates" | ExtraModuleId;
 
 const INITIAL_SIM: PreviewSimulationState = {
-  playerClass: "MAGE",
+  playerClass: "PALADIN",
   hpPercent: 78,
   powerPercent: 86,
   absorbPercent: 0,
@@ -52,46 +94,106 @@ const INITIAL_SIM: PreviewSimulationState = {
   jiberishIconPack: "none",
 };
 
+const EXTRA_SIDEBAR_ITEMS: Array<{ id: ExtraModuleId; label: string; icon: React.ComponentType<any> }> = [
+  { id: "actionbars", label: "Action Bars", icon: LayoutGrid },
+  { id: "raidframes", label: "Raid & Party Frames", icon: Users },
+  { id: "cdm", label: "Cooldown Manager", icon: Timer },
+  { id: "resources", label: "Resource Bars", icon: Sliders },
+  { id: "aurareminders", label: "Aura Reminders", icon: Sparkles },
+  { id: "chat", label: "Chat", icon: MessageSquare },
+  { id: "minimap", label: "Minimap", icon: Compass },
+  { id: "questtracker", label: "Quest Tracker", icon: ScrollText },
+  { id: "damagemeters", label: "Damage Meters", icon: BarChart3 },
+  { id: "databars", label: "Data Bars & M+", icon: Gauge },
+];
+
 export const App: React.FC = () => {
   const [client, setClient] = useState<ClientKind>("forever");
+  const [colorMode, setColorMode] = useState<"light" | "dark">("light");
   const [theme, setTheme] = useState<EUIThemeKey>("EllesmereUI Forever");
-  const [activeModule, setActiveModule] = useState<ActiveModule>("unitframes");
+  const [activeModule, setActiveModule] = useState<ActiveModule>("hud");
+  const [presetCategory, setPresetCategory] = useState<"global" | "unitframes" | "nameplates">("global");
+  const [hudBackdrop, setHudBackdrop] = useState<HudBackdropKind>("world");
+  const [resolution, setResolution] = useState<GameResolutionKey>("4k");
+  const [uiScale, setUiScale] = useState<number>(GAME_RESOLUTIONS["4k"].recommendedScale);
   const [ufPage, setUfPage] = useState<UnitFramesSubPage>("main");
+  const [npPage, setNpPage] = useState<NameplatesSubPage>("display");
 
   const [basePayload, setBasePayload] = useState<DecodedEllesmerePayload | null>(null);
   const [profileGlobals, setProfileGlobals] = useState<ProfileGlobals>({
-    fonts: { global: "Expressway", outlineMode: "outline" },
+    fonts: { global: "Gotham Narrow Ultra", outlineMode: "outline" },
   });
   const [baselineUF, setBaselineUF] = useState<UnitFramesProfile>(() => createUnitFramesDefaults("forever"));
   const [ufProfile, setUfProfile] = useState<UnitFramesProfile>(() => createUnitFramesDefaults("forever"));
+  const [baselineNP, setBaselineNP] = useState<NameplatesProfile>(() => createNameplatesDefaults("forever"));
+  const [npProfile, setNpProfile] = useState<NameplatesProfile>(() => createNameplatesDefaults("forever"));
+  const [baselineExtras, setBaselineExtras] = useState<ExtraModulesState>(() => createExtraModulesDefaults());
+  const [extras, setExtras] = useState<ExtraModulesState>(() => createExtraModulesDefaults());
+  const [npSim, setNpSim] = useState<NameplateSimState>(() => defaultNameplateSimState());
+  const [activeGlobalPresetId, setActiveGlobalPresetId] = useState<string | null>(null);
+  const [activeNpPresetId, setActiveNpPresetId] = useState<string | null>(null);
   const [sim, setSim] = useState<PreviewSimulationState>(INITIAL_SIM);
 
   const [ioModalOpen, setIoModalOpen] = useState(false);
   const [ioModalTab, setIoModalTab] = useState<"import" | "export" | "diff">("import");
   const [toast, setToast] = useState<string | null>(null);
 
-  // Sync CSS accent variables when theme switches
+  const [customPresets, setCustomPresets] = useState<UnitFramePreset[]>(() => loadCustomPresets());
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
+
   useEffect(() => {
+    saveCustomPresets(customPresets);
+  }, [customPresets]);
+
+  // Sync light/dark mode and accent variables
+  useEffect(() => {
+    document.documentElement.setAttribute("data-color-mode", colorMode);
     const t = EUI_THEMES[theme];
-    document.documentElement.style.setProperty("--eui-accent", t.accent);
-    document.documentElement.style.setProperty("--eui-accent-rgb", t.accentRgb);
-  }, [theme]);
+    const isLight = colorMode === "light";
+    document.documentElement.style.setProperty("--eui-accent", isLight ? t.lightAccent : t.accent);
+    document.documentElement.style.setProperty("--eui-accent-rgb", isLight ? t.lightAccentRgb : t.accentRgb);
+  }, [theme, colorMode]);
 
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3200);
   };
 
+  const handleChangeResolution = (nextRes: GameResolutionKey) => {
+    const spec = GAME_RESOLUTIONS[nextRes];
+    setResolution(nextRes);
+    setUiScale(spec.recommendedScale);
+    showToast(`Risoluzione ${spec.label} • UI Scale impostato a ${spec.recommendedScale.toFixed(2)}`);
+  };
+
   const handleImportSuccess = (payload: DecodedEllesmerePayload) => {
     setBasePayload(payload);
-    setProfileGlobals(payload.profileGlobals ?? { fonts: { global: "Expressway", outlineMode: "outline" } });
+    if (payload.meta?.screenH) {
+      const detRes = detectResolutionKey(payload.meta.screenH);
+      setResolution(detRes);
+      if (typeof payload.meta.euiScale === "number" && payload.meta.euiScale >= 0.4 && payload.meta.euiScale <= 1.15) {
+        setUiScale(Number(payload.meta.euiScale.toFixed(4)));
+      }
+    }
+    setProfileGlobals(payload.profileGlobals ?? { fonts: { global: "Gotham Narrow Ultra", outlineMode: "outline" } });
     const merged = mergeWithDefaults(createUnitFramesDefaults(client), payload.unitFramesRaw);
     setBaselineUF(structuredClone(merged));
     setUfProfile(merged);
+    const mergedNP = mergeNameplatesWithDefaults(payload.nameplatesRaw, client);
+    setBaselineNP(structuredClone(mergedNP));
+    setNpProfile(mergedNP);
+    const mergedEx = mergeExtraModulesWithDefaults(payload.extraAddonsRaw);
+    setBaselineExtras(structuredClone(mergedEx));
+    setExtras(mergedEx);
+    setActivePresetId(null);
+    setActiveNpPresetId(null);
+    setActiveGlobalPresetId(null);
     if (payload.meta?.class) {
       setSim((prev) => ({ ...prev, playerClass: payload.meta!.class! }));
+      setNpSim((prev) => ({ ...prev, playerClass: payload.meta!.class! }));
     } else if (payload.profileGlobals?.customColors?.class?.PALADIN) {
       setSim((prev) => ({ ...prev, playerClass: "PALADIN", hpPercent: 100, powerPercent: 100, targetReaction: "friendly" }));
+      setNpSim((prev) => ({ ...prev, playerClass: "PALADIN" }));
     }
     const fontInfo = payload.profileGlobals?.fonts?.global ? ` • Font: ${payload.profileGlobals.fonts.global}` : "";
     showToast(`Profilo "${payload.profileName}" caricato (${payload.addonNames.length} moduli${fontInfo})`);
@@ -129,6 +231,16 @@ export const App: React.FC = () => {
     }));
   };
 
+  const updateExtras = <K extends keyof ExtraModulesState>(
+    addonKey: K,
+    updater: (prev: ExtraModulesState[K]) => ExtraModulesState[K]
+  ) => {
+    setExtras((prev) => ({
+      ...prev,
+      [addonKey]: updater(prev[addonKey]),
+    }));
+  };
+
   const copyUnitToOthers = (src: MainUnitKey, targets: MainUnitKey[]) => {
     setUfProfile((prev) => {
       const srcData = prev[src] ?? {};
@@ -151,6 +263,7 @@ export const App: React.FC = () => {
         "borderGradientColor",
         "portraitStyle",
         "portraitMode",
+        "classThemeStyle",
         "detachedPortraitShape",
         "leftTextSize",
         "rightTextSize",
@@ -174,12 +287,167 @@ export const App: React.FC = () => {
     showToast(`Stile di ${src.toUpperCase()} applicato a ${targets.join(" & ").toUpperCase()}`);
   };
 
-  const handleResetDefaults = () => {
-    const fresh = createUnitFramesDefaults(client);
-    setUfProfile(fresh);
-    if (!basePayload) setBaselineUF(structuredClone(fresh));
-    showToast(`Unit Frames resettati ai default ${client === "forever" ? "WoW Forever" : "Retail"}`);
+  const updateNameplates = (patch: Partial<NameplatesProfile>) => {
+    setNpProfile((prev) => ({ ...prev, ...patch }));
   };
+
+  const handleApplyGlobalPreset = (preset: GlobalUiPreset) => {
+    setUfProfile(structuredClone(preset.ufProfile));
+    setNpProfile(structuredClone(preset.npProfile));
+    setExtras(structuredClone(preset.extras));
+    setProfileGlobals((prev) => ({
+      ...prev,
+      fonts: structuredClone(preset.fonts),
+      darkMode: preset.darkMode ? structuredClone(preset.darkMode) : prev.darkMode,
+      customColors: preset.customColors ? structuredClone(preset.customColors) : prev.customColors,
+    }));
+    setSim((prev) => ({
+      ...prev,
+      jiberishIconPack: preset.jiberishIconPack ?? "none",
+    }));
+    setActiveGlobalPresetId(preset.id);
+    showToast(`Preset globale "${preset.name}" applicato a tutti i moduli!`);
+  };
+
+  const handleApplyNpPreset = (preset: NameplatePreset) => {
+    setNpProfile(structuredClone(preset.profile));
+    setProfileGlobals((prev) => ({
+      ...prev,
+      fonts: { ...(prev.fonts ?? {}), global: preset.font },
+    }));
+    setActiveNpPresetId(preset.id);
+    showToast(`Preset Nameplates "${preset.name}" applicato!`);
+  };
+
+  const handleResetDefaults = () => {
+    if (activeModule === "nameplates") {
+      const freshNP = createNameplatesDefaults(client);
+      setNpProfile(freshNP);
+      setActiveNpPresetId(null);
+      if (!basePayload) setBaselineNP(structuredClone(freshNP));
+      showToast(`Nameplates resettate ai default ${client === "forever" ? "WoW Forever" : "Retail"}`);
+      return;
+    }
+    if (activeModule === "unitframes") {
+      const fresh = createUnitFramesDefaults(client);
+      setUfProfile(fresh);
+      setActivePresetId(null);
+      if (!basePayload) setBaselineUF(structuredClone(fresh));
+      showToast(`Unit Frames resettati ai default ${client === "forever" ? "WoW Forever" : "Retail"}`);
+      return;
+    }
+    const freshUF = createUnitFramesDefaults(client);
+    const freshNP = createNameplatesDefaults(client);
+    const freshEx = createExtraModulesDefaults();
+    setUfProfile(freshUF);
+    setNpProfile(freshNP);
+    setExtras(freshEx);
+    setActiveGlobalPresetId(null);
+    if (!basePayload) {
+      setBaselineUF(structuredClone(freshUF));
+      setBaselineNP(structuredClone(freshNP));
+      setBaselineExtras(structuredClone(freshEx));
+    }
+    showToast("Tutti i moduli sono stati resettati ai default EllesmereUI.");
+  };
+
+  const handleApplyPreset = (preset: UnitFramePreset) => {
+    setUfProfile(structuredClone(preset.profile));
+    setProfileGlobals((prev) => ({
+      ...prev,
+      fonts: structuredClone(preset.fonts),
+      darkMode: preset.darkMode ? structuredClone(preset.darkMode) : prev.darkMode,
+      customColors: preset.customColors ? structuredClone(preset.customColors) : prev.customColors,
+    }));
+    setSim((prev) => ({
+      ...prev,
+      jiberishIconPack: preset.jiberishIconPack ?? "none",
+    }));
+    setActivePresetId(preset.id);
+    showToast(`Preset Unit Frames "${preset.name}" applicato!`);
+  };
+
+  const handleCreatePreset = (meta: { name: string; description: string; tag: string }) => {
+    const now = Date.now();
+    const created: UnitFramePreset = {
+      id: `custom-${now}-${Math.random().toString(36).slice(2, 7)}`,
+      name: meta.name,
+      description: meta.description,
+      tag: meta.tag,
+      builtIn: false,
+      createdAt: now,
+      updatedAt: now,
+      profile: structuredClone(ufProfile),
+      fonts: structuredClone(profileGlobals.fonts ?? { global: "Gotham Narrow Ultra", outlineMode: "outline" }),
+      darkMode: profileGlobals.darkMode ? structuredClone(profileGlobals.darkMode) : undefined,
+      customColors: profileGlobals.customColors ? structuredClone(profileGlobals.customColors) : undefined,
+      jiberishIconPack: sim.jiberishIconPack,
+    };
+    setCustomPresets((prev) => [created, ...prev]);
+    setActivePresetId(created.id);
+    showToast(`Nuovo preset "${created.name}" salvato!`);
+  };
+
+  const handleDuplicatePreset = (preset: UnitFramePreset) => {
+    const now = Date.now();
+    const dup: UnitFramePreset = {
+      ...structuredClone(preset),
+      id: `custom-${now}-${Math.random().toString(36).slice(2, 7)}`,
+      name: `${preset.name} (Copia)`,
+      builtIn: false,
+      createdAt: now,
+      updatedAt: now,
+    };
+    setCustomPresets((prev) => [dup, ...prev]);
+    showToast(`Preset duplicato come "${dup.name}"`);
+  };
+
+  const handleUpdatePresetMeta = (id: string, meta: { name: string; description: string; tag: string }) => {
+    setCustomPresets((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, ...meta, updatedAt: Date.now() } : p))
+    );
+    showToast(`Preset "${meta.name}" aggiornato`);
+  };
+
+  const handleOverwritePresetWithCurrent = (id: string) => {
+    const target = customPresets.find((p) => p.id === id);
+    if (!target) return;
+    setCustomPresets((prev) =>
+      prev.map((p) =>
+        p.id === id
+          ? {
+              ...p,
+              updatedAt: Date.now(),
+              profile: structuredClone(ufProfile),
+              fonts: structuredClone(profileGlobals.fonts ?? { global: "Gotham Narrow Ultra", outlineMode: "outline" }),
+              darkMode: profileGlobals.darkMode ? structuredClone(profileGlobals.darkMode) : undefined,
+              customColors: profileGlobals.customColors ? structuredClone(profileGlobals.customColors) : undefined,
+              jiberishIconPack: sim.jiberishIconPack,
+            }
+          : p
+      )
+    );
+    setActivePresetId(id);
+    showToast(`Configurazione attuale salvata nel preset "${target.name}"!`);
+  };
+
+  const handleDeletePreset = (id: string) => {
+    const target = customPresets.find((p) => p.id === id);
+    setCustomPresets((prev) => prev.filter((p) => p.id !== id));
+    if (activePresetId === id) setActivePresetId(null);
+    if (target) showToast(`Preset "${target.name}" eliminato`);
+  };
+
+  const handleHudSelectModule = (mod: HudTargetModule) => {
+    setActiveModule(mod);
+    if (mod === "unitframes") setUfPage("main");
+    if (mod === "nameplates") setNpPage("display");
+  };
+
+  const isExtraModule = (m: ActiveModule): m is ExtraModuleId =>
+    EXTRA_SIDEBAR_ITEMS.some((it) => it.id === m);
+
+  const globalPresetCount = getBuiltInGlobalPresets(client).length + loadCustomGlobalPresets().length;
 
   return (
     <div className="eui-app-shell">
@@ -196,7 +464,7 @@ export const App: React.FC = () => {
           <div className="eui-profile-pill">
             <span className="eui-profile-dot" />
             <span>
-              Profilo: <strong>{basePayload ? basePayload.profileName : "Nuovo Profilo"}</strong>
+              Profilo: <strong>{basePayload ? basePayload.profileName : "Rog Ness UI"}</strong>
             </span>
             {basePayload && (
               <span style={{ color: "var(--eui-text-dim)", fontSize: 11 }}>
@@ -204,9 +472,70 @@ export const App: React.FC = () => {
               </span>
             )}
           </div>
+
+          <div
+            className="eui-profile-pill"
+            style={{ gap: 6, padding: "3px 8px" }}
+            title="Risoluzione di gioco e UI Scale esportato in WoW"
+          >
+            <select
+              className="eui-inline-select"
+              value={resolution}
+              onChange={(e) => handleChangeResolution(e.target.value as GameResolutionKey)}
+              style={{ fontWeight: 700, fontSize: 11 }}
+            >
+              <option value="4k">4K (3840×2160)</option>
+              <option value="2k">2K (2560×1440)</option>
+              <option value="1080p">1080p (1920×1080)</option>
+            </select>
+            <span style={{ color: "var(--eui-text-dim)", fontSize: 11 }}>Scale</span>
+            <input
+              type="number"
+              min={0.4}
+              max={1.15}
+              step={0.01}
+              value={Number(uiScale.toFixed(2))}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                if (Number.isFinite(n)) setUiScale(Math.max(0.4, Math.min(1.15, n)));
+              }}
+              style={{
+                width: 48,
+                padding: "1px 4px",
+                borderRadius: 3,
+                border: "1px solid var(--eui-border-strong)",
+                background: "var(--eui-bg-elevated)",
+                color: "var(--eui-accent)",
+                fontFamily: "monospace",
+                fontWeight: 700,
+                fontSize: 11,
+                textAlign: "center",
+              }}
+            />
+          </div>
         </div>
 
         <div className="eui-topbar-actions">
+          {activeModule !== "hud" && (
+            <button
+              type="button"
+              className="eui-btn"
+              onClick={() => setActiveModule("hud")}
+              title="Torna alla schermata di gioco globale con tutti i componenti"
+            >
+              <Monitor size={13} />
+              Vista In-Game
+            </button>
+          )}
+          <button
+            type="button"
+            className="eui-btn"
+            onClick={() => setColorMode((m) => (m === "light" ? "dark" : "light"))}
+            title={colorMode === "light" ? "Passa alla modalità Dark" : "Passa alla modalità Light"}
+          >
+            {colorMode === "light" ? <Moon size={13} /> : <Sun size={13} />}
+            {colorMode === "light" ? "Dark" : "Light"}
+          </button>
           <button
             type="button"
             className="eui-btn"
@@ -235,43 +564,83 @@ export const App: React.FC = () => {
       <div className="eui-body">
         {/* Left Sidebar mirroring /eui in-game */}
         <aside className="eui-sidebar">
-          <div className="eui-sidebar-group-label">Moduli Attivi</div>
+          {/* Top-level separated block: Preset Stili + Vista In-Game */}
+          <div className="eui-sidebar-presets-block">
+            <div className="eui-sidebar-group-label">Stili &amp; Anteprima</div>
+            <button
+              type="button"
+              className={`eui-sidebar-item ${activeModule === "presets" ? "active" : ""}`}
+              onClick={() => setActiveModule("presets")}
+            >
+              <span className="eui-sidebar-item-left">
+                <Wand2 size={15} className="eui-sidebar-icon" />
+                <span>Preset Stili</span>
+              </span>
+              <span className="eui-sidebar-tag next">{globalPresetCount}</span>
+            </button>
+            <button
+              type="button"
+              className={`eui-sidebar-item ${activeModule === "hud" ? "active" : ""}`}
+              onClick={() => setActiveModule("hud")}
+            >
+              <span className="eui-sidebar-item-left">
+                <Monitor size={15} className="eui-sidebar-icon" />
+                <span>Vista In-Game</span>
+              </span>
+              <span className="eui-sidebar-tag next">Live</span>
+            </button>
+            <button
+              type="button"
+              className={`eui-sidebar-item ${activeModule === "global" ? "active" : ""}`}
+              onClick={() => setActiveModule("global")}
+            >
+              <span className="eui-sidebar-item-left">
+                <Settings size={15} className="eui-sidebar-icon" />
+                <span>Impostazioni Globali</span>
+              </span>
+              <span className="eui-sidebar-tag next">Font/Scale</span>
+            </button>
+          </div>
+
+          <div className="eui-sidebar-divider" />
+
+          <div className="eui-sidebar-group-label">Componenti Modificabili</div>
 
           <button
             type="button"
             className={`eui-sidebar-item ${activeModule === "unitframes" ? "active" : ""}`}
-            onClick={() => setActiveModule("unitframes")}
+            onClick={() => {
+              setActiveModule("unitframes");
+              if (ufPage === "presets") setUfPage("main");
+            }}
           >
             <span className="eui-sidebar-item-left">
               <HeartPulse size={15} className="eui-sidebar-icon" />
               <span>Unit Frames</span>
             </span>
-            <span className="eui-sidebar-tag next">Ready</span>
           </button>
 
           <button
             type="button"
             className={`eui-sidebar-item ${activeModule === "nameplates" ? "active" : ""}`}
-            onClick={() => setActiveModule("nameplates")}
+            onClick={() => {
+              setActiveModule("nameplates");
+              if (npPage === "presets") setNpPage("display");
+            }}
           >
             <span className="eui-sidebar-item-left">
               <ShieldAlert size={15} className="eui-sidebar-icon" />
               <span>Nameplates</span>
             </span>
-            <span className="eui-sidebar-tag">Fase 2</span>
           </button>
 
-          <div className="eui-sidebar-group-label">Prossimi Moduli</div>
-
-          {[
-            { label: "Action Bars", icon: LayoutGrid },
-            { label: "Raid & Party Frames", icon: Users },
-            { label: "Cooldown Manager", icon: Timer },
-            { label: "Resource Bars", icon: Sliders },
-            { label: "AuraBuff Reminders", icon: Sparkles },
-            { label: "Chat & Minimap", icon: MessageSquare },
-          ].map(({ label, icon: Icon }) => (
-            <button key={label} type="button" className="eui-sidebar-item soon" disabled>
+          {EXTRA_SIDEBAR_ITEMS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={`eui-sidebar-item ${activeModule === id ? "active" : ""}`}
+              onClick={() => setActiveModule(id)}
+            >
               <span className="eui-sidebar-item-left">
                 <Icon size={14} className="eui-sidebar-icon" />
                 <span>{label}</span>
@@ -279,24 +648,27 @@ export const App: React.FC = () => {
             </button>
           ))}
 
-          {/* Sidebar Footer: Theme & Client Switcher */}
+          {/* Sidebar Footer: Client, Theme & Reset */}
           <div className="eui-sidebar-footer">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, color: "var(--eui-text-dim)" }}>
+              <span>Client WoW</span>
+              <select
+                className="eui-inline-select"
+                value={client}
+                onChange={(e) => setClient(e.target.value as ClientKind)}
+              >
+                <option value="forever">WoW Forever</option>
+                <option value="retail">WoW Retail</option>
+              </select>
+            </div>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, color: "var(--eui-text-dim)" }}>
               <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
                 <Palette size={12} /> Tema UI
               </span>
               <select
+                className="eui-inline-select"
                 value={theme}
                 onChange={(e) => setTheme(e.target.value as EUIThemeKey)}
-                style={{
-                  background: "#1a1816",
-                  color: "#fff",
-                  border: "1px solid rgba(255,255,255,0.16)",
-                  borderRadius: 3,
-                  padding: "2px 6px",
-                  fontFamily: "var(--eui-font)",
-                  fontSize: 11,
-                }}
               >
                 {Object.entries(EUI_THEMES).map(([k, v]) => (
                   <option key={k} value={k}>
@@ -323,7 +695,139 @@ export const App: React.FC = () => {
 
         {/* Main Workspace */}
         <main className="eui-main">
-          {activeModule === "unitframes" ? (
+          {activeModule === "hud" ? (
+            <InGameOverviewPanel
+              ufProfile={ufProfile}
+              npProfile={npProfile}
+              extras={extras}
+              profileGlobals={profileGlobals}
+              ufSim={sim}
+              npSim={npSim}
+              resolution={resolution}
+              uiScale={uiScale}
+              onChangeResolution={handleChangeResolution}
+              onChangeUiScale={setUiScale}
+              backdrop={hudBackdrop}
+              onChangeBackdrop={setHudBackdrop}
+              onUfSimChange={(patch) => {
+                setSim((p) => ({ ...p, ...patch }));
+                if (patch.playerClass) setNpSim((p) => ({ ...p, playerClass: patch.playerClass! }));
+              }}
+              onSelectModule={handleHudSelectModule}
+            />
+          ) : activeModule === "global" ? (
+            <GlobalSettingsPanel
+              client={client}
+              onClientChange={setClient}
+              resolution={resolution}
+              uiScale={uiScale}
+              onChangeResolution={handleChangeResolution}
+              onChangeUiScale={setUiScale}
+              profileGlobals={profileGlobals}
+              onUpdateGlobals={setProfileGlobals}
+              ufProfile={ufProfile}
+              npProfile={npProfile}
+              extras={extras}
+              ufSim={sim}
+              npSim={npSim}
+              backdrop={hudBackdrop}
+              onChangeBackdrop={setHudBackdrop}
+              onSelectModule={handleHudSelectModule}
+            />
+          ) : activeModule === "presets" ? (
+            <>
+              <div className="eui-page-header">
+                <div className="eui-tabs">
+                  <button
+                    type="button"
+                    className={`eui-tab ${presetCategory === "global" ? "active" : ""}`}
+                    onClick={() => setPresetCategory("global")}
+                  >
+                    <Monitor size={13} />
+                    Preset Globali (Schermata Intera)
+                  </button>
+                  <button
+                    type="button"
+                    className={`eui-tab ${presetCategory === "unitframes" ? "active" : ""}`}
+                    onClick={() => setPresetCategory("unitframes")}
+                  >
+                    <HeartPulse size={13} />
+                    Solo Unit Frames ({BUILTIN_PRESETS.length + customPresets.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`eui-tab ${presetCategory === "nameplates" ? "active" : ""}`}
+                    onClick={() => setPresetCategory("nameplates")}
+                  >
+                    <ShieldAlert size={13} />
+                    Solo Nameplates
+                  </button>
+                </div>
+
+                <div style={{ paddingBottom: 8, display: "flex", alignItems: "center", gap: 8 }}>
+                  <button
+                    type="button"
+                    className="eui-btn sm"
+                    onClick={() => setActiveModule("hud")}
+                  >
+                    Apri Vista In-Game &rarr;
+                  </button>
+                </div>
+              </div>
+
+              {presetCategory === "global" ? (
+                <GlobalPresetGalleryPanel
+                  client={client}
+                  ufProfile={ufProfile}
+                  npProfile={npProfile}
+                  extras={extras}
+                  profileGlobals={profileGlobals}
+                  ufSim={sim}
+                  npSim={npSim}
+                  uiScale={uiScale}
+                  backdrop={hudBackdrop}
+                  onChangeBackdrop={setHudBackdrop}
+                  activePresetId={activeGlobalPresetId}
+                  onApplyGlobalPreset={handleApplyGlobalPreset}
+                />
+              ) : presetCategory === "unitframes" ? (
+                <PresetGalleryPanel
+                  builtInPresets={BUILTIN_PRESETS}
+                  customPresets={customPresets}
+                  activePresetId={activePresetId}
+                  currentUF={ufProfile}
+                  currentGlobals={profileGlobals}
+                  sim={sim}
+                  onSimChange={(patch) => setSim((p) => ({ ...p, ...patch }))}
+                  onApplyPreset={handleApplyPreset}
+                  onCreatePreset={handleCreatePreset}
+                  onDuplicatePreset={handleDuplicatePreset}
+                  onUpdatePresetMeta={handleUpdatePresetMeta}
+                  onOverwritePresetWithCurrent={handleOverwritePresetWithCurrent}
+                  onDeletePreset={handleDeletePreset}
+                />
+              ) : (
+                <NameplatesWorkspace
+                  subPage="presets"
+                  onChangeSubPage={(tab) => {
+                    if (tab !== "presets") {
+                      setNpPage(tab);
+                      setActiveModule("nameplates");
+                    }
+                  }}
+                  client={client}
+                  profile={npProfile}
+                  profileGlobals={profileGlobals}
+                  sim={npSim}
+                  onSimChange={setNpSim}
+                  onUpdate={updateNameplates}
+                  onUpdateFonts={updateFonts}
+                  activePresetId={activeNpPresetId}
+                  onApplyPreset={handleApplyNpPreset}
+                />
+              )}
+            </>
+          ) : activeModule === "unitframes" ? (
             <>
               <div className="eui-page-header">
                 <div className="eui-tabs">
@@ -412,45 +916,78 @@ export const App: React.FC = () => {
                 </div>
               )}
             </>
-          ) : (
-            <div className="eui-scroll-content">
-              <div className="eui-content-inner" style={{ paddingTop: 40, textAlign: "center" }}>
-                <ShieldAlert size={40} style={{ color: "var(--eui-accent)", marginBottom: 12 }} />
-                <h2 style={{ margin: "0 0 8px", fontSize: 18 }}>Nameplates — Prossimo Modulo (Fase 2)</h2>
-                <p style={{ color: "var(--eui-text-dim)", maxWidth: 480, margin: "0 auto 18px", lineHeight: 1.5 }}>
-                  I dati dei tuoi Nameplates presenti nella stringa <code>!EUI_</code> importata sono già preservati
-                  al 100% durante l&apos;export! Una volta confermato il test di import/export degli Unit Frames in
-                  game, attiveremo qui l&apos;editor completo dei Nameplates con anteprima live.
-                </p>
-                <button type="button" className="eui-btn primary" onClick={() => setActiveModule("unitframes")}>
-                  Torna a Unit Frames
-                </button>
+          ) : activeModule === "nameplates" ? (
+            <>
+              <div className="eui-page-header">
+                <div className="eui-tabs">
+                  {[
+                    { id: "display", label: "Display", icon: Sliders },
+                    { id: "colors", label: "Colors & Threat", icon: Palette },
+                    { id: "tfh", label: "Target, Focus & Hover", icon: Crosshair },
+                    { id: "friendly", label: "Friendly Plates", icon: Users },
+                    { id: "general", label: "General & Auras", icon: Sparkles },
+                  ].map(({ id, label, icon: Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`eui-tab ${npPage === id ? "active" : ""}`}
+                      onClick={() => setNpPage(id as NameplatesSubPage)}
+                    >
+                      <Icon size={13} />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                <div style={{ paddingBottom: 8, display: "flex", alignItems: "center", gap: 8 }}>
+                  <button
+                    type="button"
+                    className="eui-btn sm"
+                    onClick={() => {
+                      setIoModalTab("diff");
+                      setIoModalOpen(true);
+                    }}
+                  >
+                    Vedi Modifiche
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
+
+              <NameplatesWorkspace
+                subPage={npPage}
+                onChangeSubPage={setNpPage}
+                client={client}
+                profile={npProfile}
+                profileGlobals={profileGlobals}
+                sim={npSim}
+                onSimChange={setNpSim}
+                onUpdate={updateNameplates}
+                onUpdateFonts={updateFonts}
+                activePresetId={activeNpPresetId}
+                onApplyPreset={handleApplyNpPreset}
+              />
+            </>
+          ) : isExtraModule(activeModule) ? (
+            <ExtraModuleEditor
+              moduleId={activeModule}
+              ufProfile={ufProfile}
+              npProfile={npProfile}
+              extras={extras}
+              profileGlobals={profileGlobals}
+              ufSim={sim}
+              npSim={npSim}
+              uiScale={uiScale}
+              backdrop={hudBackdrop}
+              onChangeBackdrop={setHudBackdrop}
+              onUpdateExtras={updateExtras}
+              onSelectModule={handleHudSelectModule}
+            />
+          ) : null}
         </main>
       </div>
 
       {/* Toast Notification */}
-      {toast && (
-        <div
-          style={{
-            position: "fixed",
-            bottom: 18,
-            right: 22,
-            background: "#1b1713",
-            border: "1px solid rgba(var(--eui-accent-rgb), 0.65)",
-            color: "#ffffff",
-            padding: "9px 14px",
-            borderRadius: 5,
-            boxShadow: "0 10px 28px rgba(0,0,0,0.7)",
-            fontSize: 12,
-            zIndex: 200,
-          }}
-        >
-          {toast}
-        </div>
-      )}
+      {toast && <div className="eui-toast">{toast}</div>}
 
       {/* Import / Export Modal */}
       <ImportExportModal
@@ -459,8 +996,18 @@ export const App: React.FC = () => {
         onClose={() => setIoModalOpen(false)}
         basePayload={basePayload}
         profileFonts={profileGlobals.fonts}
+        profileGlobals={profileGlobals}
         baselineUF={baselineUF}
         currentUF={ufProfile}
+        baselineNP={baselineNP}
+        currentNP={npProfile}
+        baselineExtras={baselineExtras}
+        currentExtras={extras}
+        displaySettings={{
+          screenW: GAME_RESOLUTIONS[resolution].width,
+          screenH: GAME_RESOLUTIONS[resolution].height,
+          uiScale,
+        }}
         client={client}
         onClientChange={setClient}
         onImportSuccess={handleImportSuccess}

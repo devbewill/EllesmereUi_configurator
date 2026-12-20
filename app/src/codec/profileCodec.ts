@@ -74,6 +74,10 @@ export interface DecodedEllesmerePayload {
   profileGlobals: ProfileGlobals;
   /** Plain JS snapshot of EllesmereUIUnitFrames (if present in payload) */
   unitFramesRaw: Record<string, unknown> | null;
+  /** Plain JS snapshot of EllesmereUINameplates (if present in payload) */
+  nameplatesRaw: Record<string, unknown> | null;
+  /** Plain JS snapshots of all other EllesmereUI addons present in payload */
+  extraAddonsRaw: Record<string, Record<string, unknown>>;
   /** Raw byte metrics for diagnostics */
   stats: {
     encodedChars: number;
@@ -198,14 +202,23 @@ export function decodeEllesmereString(importStr: string): DecodeResult | DecodeE
 
   const addonNames: string[] = [];
   let unitFramesRaw: Record<string, unknown> | null = null;
+  let nameplatesRaw: Record<string, unknown> | null = null;
+  const extraAddonsRaw: Record<string, Record<string, unknown>> = {};
   if (addonsTbl instanceof LuaTable) {
     for (const k of addonsTbl.hash.keys()) {
       if (typeof k === "string") addonNames.push(k);
     }
     addonNames.sort();
-    const ufTbl = addonsTbl.get("EllesmereUIUnitFrames");
-    if (ufTbl instanceof LuaTable) {
-      unitFramesRaw = luaToPlain(ufTbl) as Record<string, unknown>;
+    for (const addonName of addonNames) {
+      const tbl = addonsTbl.get(addonName);
+      if (!(tbl instanceof LuaTable)) continue;
+      if (addonName === "EllesmereUIUnitFrames") {
+        unitFramesRaw = luaToPlain(tbl) as Record<string, unknown>;
+      } else if (addonName === "EllesmereUINameplates") {
+        nameplatesRaw = luaToPlain(tbl) as Record<string, unknown>;
+      } else {
+        extraAddonsRaw[addonName] = luaToPlain(tbl) as Record<string, unknown>;
+      }
     }
   }
 
@@ -224,6 +237,8 @@ export function decodeEllesmereString(importStr: string): DecodeResult | DecodeE
       meta,
       profileGlobals,
       unitFramesRaw,
+      nameplatesRaw,
+      extraAddonsRaw,
       stats: {
         encodedChars: trimmed.length,
         compressedBytes: compressed.length,
@@ -233,18 +248,35 @@ export function decodeEllesmereString(importStr: string): DecodeResult | DecodeE
   };
 }
 
+export type ExportMode = "preserve" | "all_partial" | "unitframes_only" | "nameplates_only" | "both_partial";
+
 export interface ExportOptions {
   /** Base decoded payload if modifying an imported string; null creates a fresh profile string */
   basePayload: DecodedEllesmerePayload | null;
   /** The edited UnitFrames profile object */
-  unitFramesData: Record<string, unknown>;
+  unitFramesData?: Record<string, unknown>;
+  /** The edited Nameplates profile object */
+  nameplatesData?: Record<string, unknown>;
+  /** Edited extra addons keyed by exact WoW addon name (e.g. EllesmereUIActionBars, EllesmereUIChat...) */
+  extraAddonsData?: Record<string, Record<string, unknown>>;
   /** Optional updated global font settings (written to profile.fonts when present) */
   profileFonts?: ProfileGlobals["fonts"];
+  /** Optional updated global darkMode & euiAccent settings */
+  profileGlobals?: ProfileGlobals;
   /**
-   * "preserve": Keep the exact original payload (fullaccount or full profile) and patch EllesmereUIUnitFrames in place.
+   * "preserve": Keep the exact original payload (fullaccount or full profile) and patch edited addons in place.
+   * "all_partial": Export a profile string containing all configured modules (UF + NP + Extra modules).
    * "unitframes_only": Export a clean partial profile string containing ONLY EllesmereUIUnitFrames.
+   * "nameplates_only": Export a clean partial profile string containing ONLY EllesmereUINameplates.
+   * "both_partial": Export a partial profile string containing EllesmereUIUnitFrames + EllesmereUINameplates.
    */
-  mode: "preserve" | "unitframes_only";
+  mode: ExportMode;
+  /** Optional target display resolution & UI Scale stamped on export */
+  displaySettings?: {
+    screenW: number;
+    screenH: number;
+    uiScale: number;
+  };
   /** Client target tag ("forever" stamps client = "forever", "retail" omits client) */
   client: ClientKind;
   /** Profile name for fresh exports */
@@ -298,15 +330,38 @@ export function exportEllesmereString(opts: ExportOptions): string {
         }
       }
 
-      const existingUF = addonsTbl.get("EllesmereUIUnitFrames");
-      if (existingUF instanceof LuaTable) {
-        patchLuaTable(existingUF, opts.unitFramesData);
-      } else {
-        addonsTbl.set("EllesmereUIUnitFrames", plainToLua(opts.unitFramesData));
+      if (opts.unitFramesData) {
+        const existingUF = addonsTbl.get("EllesmereUIUnitFrames");
+        if (existingUF instanceof LuaTable) {
+          patchLuaTable(existingUF, opts.unitFramesData);
+        } else {
+          addonsTbl.set("EllesmereUIUnitFrames", plainToLua(opts.unitFramesData));
+        }
       }
 
-      // Patch profile.fonts if modified
-      if (opts.profileFonts) {
+      if (opts.nameplatesData) {
+        const existingNP = addonsTbl.get("EllesmereUINameplates");
+        if (existingNP instanceof LuaTable) {
+          patchLuaTable(existingNP, opts.nameplatesData);
+        } else {
+          addonsTbl.set("EllesmereUINameplates", plainToLua(opts.nameplatesData));
+        }
+      }
+
+      if (opts.extraAddonsData) {
+        for (const [addonName, addonObj] of Object.entries(opts.extraAddonsData)) {
+          if (!addonObj) continue;
+          const existing = addonsTbl.get(addonName);
+          if (existing instanceof LuaTable) {
+            patchLuaTable(existing, addonObj);
+          } else {
+            addonsTbl.set(addonName, plainToLua(addonObj));
+          }
+        }
+      }
+
+      // Patch profile.fonts / darkMode / euiAccent if modified
+      if (opts.profileFonts || opts.profileGlobals) {
         const targetProf =
           opts.basePayload.kind === "fullaccount"
             ? (dataTbl.get("profiles") instanceof LuaTable
@@ -314,12 +369,52 @@ export function exportEllesmereString(opts: ExportOptions): string {
                 : undefined)
             : dataTbl;
         if (targetProf instanceof LuaTable) {
-          let fontsTbl = targetProf.get("fonts");
-          if (!(fontsTbl instanceof LuaTable)) {
-            fontsTbl = new LuaTable();
-            targetProf.set("fonts", fontsTbl);
+          const fontsObj = opts.profileFonts ?? opts.profileGlobals?.fonts;
+          if (fontsObj) {
+            let fontsTbl = targetProf.get("fonts");
+            if (!(fontsTbl instanceof LuaTable)) {
+              fontsTbl = new LuaTable();
+              targetProf.set("fonts", fontsTbl);
+            }
+            patchLuaTable(fontsTbl, fontsObj as Record<string, unknown>);
           }
-          patchLuaTable(fontsTbl, opts.profileFonts as Record<string, unknown>);
+          if (opts.profileGlobals?.darkMode) {
+            let dmTbl = targetProf.get("darkMode");
+            if (!(dmTbl instanceof LuaTable)) {
+              dmTbl = new LuaTable();
+              targetProf.set("darkMode", dmTbl);
+            }
+            patchLuaTable(dmTbl, opts.profileGlobals.darkMode as Record<string, unknown>);
+          }
+          if (opts.profileGlobals?.euiAccent) {
+            let accTbl = targetProf.get("euiAccent");
+            if (!(accTbl instanceof LuaTable)) {
+              accTbl = new LuaTable();
+              targetProf.set("euiAccent", accTbl);
+            }
+            patchLuaTable(accTbl, opts.profileGlobals.euiAccent as Record<string, unknown>);
+          }
+        }
+      }
+      // Patch meta & uiScale when displaySettings are explicitly provided
+      if (opts.displaySettings) {
+        let metaTbl = cloned.get("meta");
+        if (!(metaTbl instanceof LuaTable)) {
+          metaTbl = new LuaTable();
+          cloned.set("meta", metaTbl);
+        }
+        metaTbl.set("screenW", opts.displaySettings.screenW);
+        metaTbl.set("screenH", opts.displaySettings.screenH);
+        metaTbl.set("euiScale", opts.displaySettings.uiScale);
+        if (opts.basePayload.kind === "profile") {
+          dataTbl.set("uiScale", opts.displaySettings.uiScale);
+        } else {
+          const profs = dataTbl.get("profiles");
+          const targetProf =
+            profs instanceof LuaTable ? profs.get(opts.basePayload.profileName) : undefined;
+          if (targetProf instanceof LuaTable) {
+            targetProf.set("uiScale", opts.displaySettings.uiScale);
+          }
         }
       }
     }
@@ -335,13 +430,12 @@ export function exportEllesmereString(opts: ExportOptions): string {
     return encodeLuaPayload(cloned);
   }
 
-  // Build a clean Unit Frames-only partial profile payload (type = "full", partialImport = true)
+  // Build a clean partial profile payload (type = "full", partialImport = true)
   const addonsTbl = new LuaTable();
-  let ufTable: LuaTable | null = null;
+  let srcAddons: LuaTable | undefined;
   if (opts.basePayload) {
     const data = opts.basePayload.rawRoot.get("data");
     if (data instanceof LuaTable) {
-      let srcAddons: LuaTable | undefined;
       if (opts.basePayload.kind === "fullaccount") {
         const profs = data.get("profiles");
         const prof = profs instanceof LuaTable ? profs.get(opts.basePayload.profileName) : undefined;
@@ -351,25 +445,73 @@ export function exportEllesmereString(opts: ExportOptions): string {
         const a = data.get("addons");
         if (a instanceof LuaTable) srcAddons = a;
       }
-      const origUF = srcAddons?.get("EllesmereUIUnitFrames");
-      if (origUF instanceof LuaTable) {
-        ufTable = origUF.clone();
-        patchLuaTable(ufTable, opts.unitFramesData);
-      }
     }
   }
-  addonsTbl.set("EllesmereUIUnitFrames", ufTable ?? plainToLua(opts.unitFramesData));
+
+  const includeUF =
+    (opts.mode === "unitframes_only" || opts.mode === "both_partial" || opts.mode === "all_partial") &&
+    !!opts.unitFramesData;
+  const includeNP =
+    (opts.mode === "nameplates_only" || opts.mode === "both_partial" || opts.mode === "all_partial") &&
+    !!opts.nameplatesData;
+  const includeExtras = opts.mode === "all_partial" && !!opts.extraAddonsData;
+
+  if (includeUF && opts.unitFramesData) {
+    let ufTable: LuaTable | null = null;
+    const origUF = srcAddons?.get("EllesmereUIUnitFrames");
+    if (origUF instanceof LuaTable) {
+      ufTable = origUF.clone();
+      patchLuaTable(ufTable, opts.unitFramesData);
+    }
+    addonsTbl.set("EllesmereUIUnitFrames", ufTable ?? plainToLua(opts.unitFramesData));
+  }
+
+  if (includeNP && opts.nameplatesData) {
+    let npTable: LuaTable | null = null;
+    const origNP = srcAddons?.get("EllesmereUINameplates");
+    if (origNP instanceof LuaTable) {
+      npTable = origNP.clone();
+      patchLuaTable(npTable, opts.nameplatesData);
+    }
+    addonsTbl.set("EllesmereUINameplates", npTable ?? plainToLua(opts.nameplatesData));
+  }
+
+  if (includeExtras && opts.extraAddonsData) {
+    for (const [addonName, addonObj] of Object.entries(opts.extraAddonsData)) {
+      if (!addonObj) continue;
+      let tbl: LuaTable | null = null;
+      const orig = srcAddons?.get(addonName);
+      if (orig instanceof LuaTable) {
+        tbl = orig.clone();
+        patchLuaTable(tbl, addonObj);
+      }
+      addonsTbl.set(addonName, tbl ?? plainToLua(addonObj));
+    }
+  }
 
   const dataTbl = new LuaTable();
   dataTbl.set("addons", addonsTbl);
+  if (opts.profileFonts ?? opts.profileGlobals?.fonts) {
+    dataTbl.set("fonts", plainToLua(opts.profileFonts ?? opts.profileGlobals?.fonts));
+  }
+  if (opts.profileGlobals?.darkMode) {
+    dataTbl.set("darkMode", plainToLua(opts.profileGlobals.darkMode));
+  }
+  if (opts.profileGlobals?.euiAccent) {
+    dataTbl.set("euiAccent", plainToLua(opts.profileGlobals.euiAccent));
+  }
   dataTbl.set("partialImport", true);
   dataTbl.set("overridesExcluded", true);
   dataTbl.set("layoutExcluded", true);
 
+  if (opts.displaySettings) {
+    dataTbl.set("uiScale", opts.displaySettings.uiScale);
+  }
+
   const metaTbl = new LuaTable();
-  metaTbl.set("screenW", 1920);
-  metaTbl.set("screenH", 1080);
-  metaTbl.set("euiScale", 0.71111111111111);
+  metaTbl.set("screenW", opts.displaySettings?.screenW ?? 3840);
+  metaTbl.set("screenH", opts.displaySettings?.screenH ?? 2160);
+  metaTbl.set("euiScale", opts.displaySettings?.uiScale ?? 0.5333);
   metaTbl.set("addon", "10.2.1");
 
   const root = new LuaTable();

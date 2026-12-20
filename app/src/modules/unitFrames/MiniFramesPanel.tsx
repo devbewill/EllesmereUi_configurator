@@ -19,7 +19,7 @@ import {
   POWER_TEXT_POS_OPTIONS,
 } from "./catalog.ts";
 import type { ProfileGlobals } from "../../codec/profileCodec.ts";
-import { UnitPreviewStage } from "./UnitFramePreview.tsx";
+import { UnitPreviewStage, type PreviewComponentSelection } from "./UnitFramePreview.tsx";
 import type { MiniUnitKey, PreviewSimulationState, UnitFramesProfile } from "./types.ts";
 
 interface Props {
@@ -45,6 +45,26 @@ export const MiniFramesPanel: React.FC<Props> = ({
   const isPet = unit === "pet";
   const enabled = profile.enabledFrames?.[unit] !== false;
 
+  const handleSelectComponent = (sel: PreviewComponentSelection) => {
+    const map: Partial<Record<PreviewComponentSelection["section"], string>> = {
+      health: "mini-health",
+      "text-left": "mini-health",
+      "text-right": "mini-health",
+      "text-center": "mini-health",
+      power: "mini-power",
+      portrait: "mini-display",
+      castbar: isPet ? "mini-pet" : "mini-display",
+      auras: isPet ? "mini-pet" : "mini-display",
+      extras: isPet ? "mini-pet" : "mini-display",
+    };
+    const el = document.getElementById(map[sel.section] ?? "mini-display");
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.classList.remove("eui-section-flash");
+    void el.offsetWidth;
+    el.classList.add("eui-section-flash");
+  };
+
   return (
     <div className="eui-panel-split">
       <div className="eui-pinned-dock">
@@ -67,6 +87,7 @@ export const MiniFramesPanel: React.FC<Props> = ({
             profileGlobals={profileGlobals}
             sim={sim}
             onSimChange={onSimChange}
+            onSelectComponent={handleSelectComponent}
             title={`Live Preview — ${unit === "targettarget" ? "Target of Target" : unit === "focustarget" ? "Focus Target" : "Pet Frame"}`}
           />
         </div>
@@ -75,7 +96,7 @@ export const MiniFramesPanel: React.FC<Props> = ({
       <div className="eui-scroll-content">
         <div className="eui-content-inner">
 
-      <SectionHeader title="DISPLAY" />
+      <SectionHeader id="mini-display" title="DISPLAY" />
       <RowsGroup>
         <DualRow
           left={
@@ -156,7 +177,7 @@ export const MiniFramesPanel: React.FC<Props> = ({
         />
       </RowsGroup>
 
-      <SectionHeader title="HEALTH BAR & TEXT" />
+      <SectionHeader id="mini-health" title="HEALTH BAR & TEXT" />
       <RowsGroup>
         <DualRow
           left={
@@ -215,7 +236,7 @@ export const MiniFramesPanel: React.FC<Props> = ({
         />
       </RowsGroup>
 
-      <SectionHeader title="POWER BAR" />
+      <SectionHeader id="mini-power" title="POWER BAR" />
       <RowsGroup>
         <DualRow
           left={
@@ -262,7 +283,7 @@ export const MiniFramesPanel: React.FC<Props> = ({
 
       {isPet && (
         <>
-          <SectionHeader title="PET HAPPINESS & EXTRAS" subtitle="WoW Forever Hunter Pet" />
+          <SectionHeader id="mini-pet" title="PET HAPPINESS & EXTRAS" subtitle="WoW Forever Hunter Pet" />
           <RowsGroup>
             <DualRow
               left={

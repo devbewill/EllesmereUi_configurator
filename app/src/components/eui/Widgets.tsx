@@ -138,7 +138,7 @@ export const EuiSlider: React.FC<{
           step={step}
           value={safeVal}
           style={{
-            background: `linear-gradient(90deg, rgba(var(--eui-accent-rgb), 0.78) ${pct}%, rgba(255,255,255,0.16) ${pct}%)`,
+            background: `linear-gradient(90deg, rgba(var(--eui-accent-rgb), 0.85) ${pct}%, var(--eui-slider-track) ${pct}%)`,
           }}
           onChange={(e) => onChange(Number(e.target.value))}
         />

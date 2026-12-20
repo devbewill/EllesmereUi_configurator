@@ -21,7 +21,8 @@ export type UnitFramesSubPage =
   | "boss"
   | "mini"
   | "aurabars"
-  | "unlock";
+  | "unlock"
+  | "presets";
 
 export type EUIThemeKey =
   | "EllesmereUI Forever"

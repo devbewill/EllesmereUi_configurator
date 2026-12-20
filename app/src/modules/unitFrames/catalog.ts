@@ -12,13 +12,16 @@ export interface SelectOption {
   textureUrl?: string;
 }
 
-export const EUI_THEMES: Record<EUIThemeKey, { label: string; accent: string; accentRgb: string }> = {
-  "EllesmereUI Forever": { label: "EllesmereUI Forever", accent: "#DCA77F", accentRgb: "220, 167, 127" },
-  "EllesmereUI":         { label: "EllesmereUI Teal",    accent: "#0CD29D", accentRgb: "12, 210, 157" },
-  "Horde":               { label: "Horde",               accent: "#FF5A1F", accentRgb: "255, 90, 31" },
-  "Alliance":            { label: "Alliance",            accent: "#3FA7FF", accentRgb: "63, 167, 255" },
-  "Midnight":            { label: "Midnight",            accent: "#7841C8", accentRgb: "120, 65, 200" },
-  "Dark":                { label: "Dark",                accent: "#E5E5E5", accentRgb: "229, 229, 229" },
+export const EUI_THEMES: Record<
+  EUIThemeKey,
+  { label: string; accent: string; accentRgb: string; lightAccent: string; lightAccentRgb: string }
+> = {
+  "EllesmereUI Forever": { label: "EllesmereUI Forever", accent: "#DCA77F", accentRgb: "220, 167, 127", lightAccent: "#A66335", lightAccentRgb: "166, 99, 53" },
+  "EllesmereUI":         { label: "EllesmereUI Teal",    accent: "#0CD29D", accentRgb: "12, 210, 157",  lightAccent: "#098F6B", lightAccentRgb: "9, 143, 107" },
+  "Horde":               { label: "Horde",               accent: "#FF5A1F", accentRgb: "255, 90, 31",   lightAccent: "#D9430F", lightAccentRgb: "217, 67, 15" },
+  "Alliance":            { label: "Alliance",            accent: "#3FA7FF", accentRgb: "63, 167, 255",  lightAccent: "#1D75D8", lightAccentRgb: "29, 117, 216" },
+  "Midnight":            { label: "Midnight",            accent: "#7841C8", accentRgb: "120, 65, 200",  lightAccent: "#6634B3", lightAccentRgb: "102, 52, 179" },
+  "Dark":                { label: "Neutral",             accent: "#E5E5E5", accentRgb: "229, 229, 229", lightAccent: "#3B3530", lightAccentRgb: "59, 53, 48" },
 };
 
 export const WOW_CLASSES: Record<
@@ -340,14 +343,14 @@ export function getIconPackSheetUrl(pack: string): string {
     return `/media/icons/jiberish/${pack.slice(3)}.png`;
   }
   const validEui = ["modern", "arcade", "glyph", "legend", "midnight", "pixel", "pixelsComic", "runic"];
-  const key = validEui.includes(pack) ? pack : "modern";
+  const key = validEui.includes(pack) ? pack : "glyph";
   return `/media/icons/eui-class/${key}.png`;
 }
 
 export const CLASS_THEME_SUB_OPTIONS: SelectOption[] = [
+  { value: "glyph",       label: "Glyph (EUI)" },
   { value: "modern",      label: "Modern (EUI)" },
   { value: "arcade",      label: "Arcade (EUI)" },
-  { value: "glyph",       label: "Glyph (EUI)" },
   { value: "legend",      label: "Legend (EUI)" },
   { value: "midnight",    label: "Midnight (EUI)" },
   { value: "pixel",       label: "Pixel (EUI)" },
@@ -377,9 +380,9 @@ export const BTB_POSITION_OPTIONS: SelectOption[] = [
 
 export const CLASS_ICON_STYLE_OPTIONS: SelectOption[] = [
   { value: "none",        label: "None" },
+  { value: "glyph",       label: "Glyph (EUI)" },
   { value: "modern",      label: "Modern (EUI)" },
   { value: "arcade",      label: "Arcade (EUI)" },
-  { value: "glyph",       label: "Glyph (EUI)" },
   { value: "legend",      label: "Legend (EUI)" },
   { value: "midnight",    label: "Midnight (EUI)" },
   { value: "pixel",       label: "Pixel (EUI)" },

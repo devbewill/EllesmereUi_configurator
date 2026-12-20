@@ -5,7 +5,6 @@ import {
   Download,
   Copy,
   Check,
-  FileText,
   AlertCircle,
   CheckCircle2,
   GitCompare,
@@ -16,9 +15,12 @@ import {
   exportEllesmereString,
   type ClientKind,
   type DecodedEllesmerePayload,
+  type ExportMode,
   type ProfileGlobals,
 } from "../codec/profileCodec.ts";
 import type { UnitFramesProfile } from "../modules/unitFrames/types.ts";
+import type { NameplatesProfile } from "../modules/nameplates/types.ts";
+import type { ExtraModulesState } from "../modules/extras/types.ts";
 
 interface Props {
   open: boolean;
@@ -26,8 +28,14 @@ interface Props {
   onClose: () => void;
   basePayload: DecodedEllesmerePayload | null;
   profileFonts?: ProfileGlobals["fonts"];
+  profileGlobals?: ProfileGlobals;
   baselineUF: UnitFramesProfile;
   currentUF: UnitFramesProfile;
+  baselineNP: NameplatesProfile;
+  currentNP: NameplatesProfile;
+  baselineExtras: ExtraModulesState;
+  currentExtras: ExtraModulesState;
+  displaySettings?: { screenW: number; screenH: number; uiScale: number };
   client: ClientKind;
   onClientChange: (c: ClientKind) => void;
   onImportSuccess: (payload: DecodedEllesmerePayload) => void;
@@ -74,8 +82,14 @@ export const ImportExportModal: React.FC<Props> = ({
   onClose,
   basePayload,
   profileFonts,
+  profileGlobals,
   baselineUF,
   currentUF,
+  baselineNP,
+  currentNP,
+  baselineExtras,
+  currentExtras,
+  displaySettings,
   client,
   onClientChange,
   onImportSuccess,
@@ -84,22 +98,26 @@ export const ImportExportModal: React.FC<Props> = ({
   const [importText, setImportText] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
   const [importInfo, setImportInfo] = useState<string | null>(null);
-  const [exportMode, setExportMode] = useState<"preserve" | "unitframes_only">(
-    basePayload ? "preserve" : "unitframes_only"
+  const [exportMode, setExportMode] = useState<ExportMode>(
+    basePayload ? "preserve" : "all_partial"
   );
   const [copied, setCopied] = useState(false);
-  const [loadingSample, setLoadingSample] = useState(false);
 
   React.useEffect(() => {
     if (open) {
       setTab(initialTab);
-      setExportMode(basePayload ? "preserve" : "unitframes_only");
+      setExportMode(basePayload ? "preserve" : "all_partial");
       setImportError(null);
       setImportInfo(null);
     }
   }, [open, initialTab, basePayload]);
 
-  const diffs = useMemo(() => computeDiff(baselineUF, currentUF), [baselineUF, currentUF]);
+  const diffs = useMemo(() => {
+    const ufDiffs = computeDiff(baselineUF, currentUF, "UnitFrames");
+    const npDiffs = computeDiff(baselineNP, currentNP, "Nameplates");
+    const exDiffs = computeDiff(baselineExtras, currentExtras, "Moduli");
+    return [...ufDiffs, ...npDiffs, ...exDiffs];
+  }, [baselineUF, currentUF, baselineNP, currentNP, baselineExtras, currentExtras]);
 
   const exportedString = useMemo(() => {
     if (!open || tab !== "export") return "";
@@ -107,14 +125,18 @@ export const ImportExportModal: React.FC<Props> = ({
       return exportEllesmereString({
         basePayload,
         unitFramesData: currentUF,
+        nameplatesData: currentNP,
+        extraAddonsData: currentExtras as unknown as Record<string, Record<string, unknown>>,
         profileFonts,
+        profileGlobals,
+        displaySettings,
         mode: exportMode,
         client,
       });
     } catch {
       return "";
     }
-  }, [open, tab, basePayload, currentUF, profileFonts, exportMode, client]);
+  }, [open, tab, basePayload, currentUF, currentNP, currentExtras, profileFonts, profileGlobals, displaySettings, exportMode, client]);
 
   if (!open) return null;
 
@@ -131,22 +153,6 @@ export const ImportExportModal: React.FC<Props> = ({
     setImportInfo(
       `Importato con successo! Profilo "${res.payload.profileName}" (${res.payload.kind === "fullaccount" ? "Full Account" : "Profilo"}, ${res.payload.addonNames.length} moduli rilevati).`
     );
-  };
-
-  const handleLoadSample = async (sampleFile: string) => {
-    setLoadingSample(true);
-    setImportError(null);
-    try {
-      const resp = await fetch(`/samples/${sampleFile}`);
-      if (!resp.ok) throw new Error("File di esempio non trovato");
-      const text = await resp.text();
-      setImportText(text.trim());
-      handleDecodeAndImport(text.trim());
-    } catch (e) {
-      setImportError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLoadingSample(false);
-    }
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -233,24 +239,6 @@ export const ImportExportModal: React.FC<Props> = ({
               </div>
 
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                <button
-                  type="button"
-                  className="eui-btn primary"
-                  onClick={() => handleLoadSample("jibberish-bright-fable.txt")}
-                  disabled={loadingSample}
-                >
-                  <Sparkles size={13} />
-                  {loadingSample ? "Caricamento..." : "Carica Bright Fable (Jiberish)"}
-                </button>
-                <button
-                  type="button"
-                  className="eui-btn"
-                  onClick={() => handleLoadSample("importString.txt")}
-                  disabled={loadingSample}
-                >
-                  <FileText size={13} />
-                  Carica Menace (importString)
-                </button>
                 <label className="eui-btn" style={{ cursor: "pointer" }}>
                   <Upload size={13} />
                   Carica da file .txt
@@ -283,8 +271,8 @@ export const ImportExportModal: React.FC<Props> = ({
                 <div
                   style={{
                     padding: 12,
-                    borderRadius: 4,
-                    background: "rgba(0,0,0,0.3)",
+                    borderRadius: 5,
+                    background: "var(--eui-bg-subtle)",
                     border: "1px solid var(--eui-border)",
                     fontSize: 12,
                     display: "grid",
@@ -350,21 +338,35 @@ export const ImportExportModal: React.FC<Props> = ({
                   <div style={{ fontSize: 11, color: "var(--eui-text-dim)", marginBottom: 4 }}>
                     Modalità di Export
                   </div>
-                  <div className="eui-segmented">
+                  <div className="eui-segmented" style={{ flexWrap: "wrap" }}>
                     <button
                       type="button"
                       className={`eui-segmented-btn ${exportMode === "preserve" ? "active" : ""}`}
                       disabled={!basePayload}
                       onClick={() => setExportMode("preserve")}
                     >
-                      Profilo Completo ({basePayload ? basePayload.addonNames.length : 0} moduli)
+                      Profilo Completo ({basePayload ? basePayload.addonNames.length : 0})
+                    </button>
+                    <button
+                      type="button"
+                      className={`eui-segmented-btn ${exportMode === "all_partial" ? "active" : ""}`}
+                      onClick={() => setExportMode("all_partial")}
+                    >
+                      Tutti i Moduli (12)
                     </button>
                     <button
                       type="button"
                       className={`eui-segmented-btn ${exportMode === "unitframes_only" ? "active" : ""}`}
                       onClick={() => setExportMode("unitframes_only")}
                     >
-                      Solo Unit Frames (Parziale)
+                      Solo Unit Frames
+                    </button>
+                    <button
+                      type="button"
+                      className={`eui-segmented-btn ${exportMode === "nameplates_only" ? "active" : ""}`}
+                      onClick={() => setExportMode("nameplates_only")}
+                    >
+                      Solo Nameplates
                     </button>
                   </div>
                 </div>
@@ -398,8 +400,18 @@ export const ImportExportModal: React.FC<Props> = ({
                   {exportMode === "preserve" && basePayload ? (
                     <>
                       Esporta l&apos;intero profilo <strong>{basePayload.profileName}</strong> preservando al 100%
-                      tutti gli altri moduli importati, applicando le tue <strong>{diffs.length} modifiche</strong> agli
-                      Unit Frames. In game: <code>/eui &rarr; Profiles &rarr; Import</code>.
+                      tutti gli altri moduli importati, applicando le tue <strong>{diffs.length} modifiche</strong>{" "}
+                      (Unit Frames + Nameplates). In game: <code>/eui &rarr; Profiles &rarr; Import</code>.
+                    </>
+                  ) : exportMode === "nameplates_only" ? (
+                    <>
+                      Esporta una stringa leggera <strong>solo Nameplates</strong> (<code>partialImport</code>) che
+                      importa in WoW esclusivamente <code>EllesmereUINameplates</code> senza toccare gli altri moduli.
+                    </>
+                  ) : exportMode === "both_partial" ? (
+                    <>
+                      Esporta una stringa parziale contenente <strong>Unit Frames + Nameplates</strong>{" "}
+                      (<code>partialImport</code>) pronta da incollare in <code>/eui &rarr; Profiles &rarr; Import</code>.
                     </>
                   ) : (
                     <>
@@ -435,7 +447,8 @@ export const ImportExportModal: React.FC<Props> = ({
           {tab === "diff" && (
             <>
               <div style={{ fontSize: 12, color: "var(--eui-text-dim)" }}>
-                Parametri Unit Frames modificati rispetto {basePayload ? `al profilo importato "${basePayload.profileName}"` : "ai default"}:
+                Parametri Unit Frames &amp; Nameplates modificati rispetto{" "}
+                {basePayload ? `al profilo importato "${basePayload.profileName}"` : "ai default"}:
               </div>
               {diffs.length === 0 ? (
                 <div className="eui-alert info">Nessuna modifica effettuata finora.</div>
@@ -450,7 +463,7 @@ export const ImportExportModal: React.FC<Props> = ({
                 >
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
                     <thead>
-                      <tr style={{ background: "rgba(0,0,0,0.45)", textAlign: "left" }}>
+                      <tr style={{ background: "var(--eui-bg-subtle)", textAlign: "left" }}>
                         <th style={{ padding: "7px 10px", color: "var(--eui-text-dim)" }}>Chiave Lua</th>
                         <th style={{ padding: "7px 10px", color: "var(--eui-text-dim)" }}>Prima</th>
                         <th style={{ padding: "7px 10px", color: "var(--eui-text-dim)" }}>Dopo</th>
@@ -462,10 +475,10 @@ export const ImportExportModal: React.FC<Props> = ({
                           <td style={{ padding: "6px 10px", fontFamily: "monospace", color: "var(--eui-accent)" }}>
                             {d.path}
                           </td>
-                          <td style={{ padding: "6px 10px", color: "rgba(255,255,255,0.5)", fontFamily: "monospace" }}>
+                          <td style={{ padding: "6px 10px", color: "var(--eui-text-dim)", fontFamily: "monospace" }}>
                             {JSON.stringify(d.before)}
                           </td>
-                          <td style={{ padding: "6px 10px", color: "#7ee8b7", fontFamily: "monospace" }}>
+                          <td style={{ padding: "6px 10px", color: "var(--eui-success)", fontFamily: "monospace", fontWeight: 600 }}>
                             {JSON.stringify(d.after)}
                           </td>
                         </tr>

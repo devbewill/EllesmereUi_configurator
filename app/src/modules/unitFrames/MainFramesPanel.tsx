@@ -47,7 +47,7 @@ import {
   THREAT_PCT_POS_OPTIONS,
 } from "./catalog.ts";
 import type { ProfileGlobals } from "../../codec/profileCodec.ts";
-import { UnitPreviewStage } from "./UnitFramePreview.tsx";
+import { UnitPreviewStage, type PreviewComponentSelection } from "./UnitFramePreview.tsx";
 import type { MainUnitKey, PreviewSimulationState, UnitFramesProfile } from "./types.ts";
 
 interface Props {
@@ -106,7 +106,37 @@ export const MainFramesPanel: React.FC<Props> = ({
   };
 
   const scrollTo = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.classList.remove("eui-section-flash");
+    void el.offsetWidth;
+    el.classList.add("eui-section-flash");
+  };
+
+  const handleSelectComponent = (sel: PreviewComponentSelection) => {
+    // In Player + Target duo mode, auto-switch unit tab to whichever frame was clicked!
+    if (sel.unitKey === "player" || sel.unitKey === "target" || sel.unitKey === "focus") {
+      if (sel.unitKey !== unit) setUnit(sel.unitKey);
+    }
+    const idMap: Record<PreviewComponentSelection["section"], string> = {
+      health: "sec-health",
+      power: "sec-power",
+      portrait: "sec-portrait",
+      "text-left": "sec-text-left",
+      "text-right": "sec-text-right",
+      "text-center": "sec-text-center",
+      "text-extra": "sec-text-center",
+      castbar: "sec-castbar",
+      classres: "sec-classres",
+      textbar: "sec-textbar",
+      auras: "sec-auras",
+      extras: "sec-extras",
+      absorbs: "sec-absorbs",
+    };
+    const targetId = idMap[sel.section] ?? "sec-display";
+    // Allow unit tab state update to commit before scrolling
+    requestAnimationFrame(() => scrollTo(targetId));
   };
 
   const handleCopyAll = () => {
@@ -153,6 +183,7 @@ export const MainFramesPanel: React.FC<Props> = ({
             sim={sim}
             onSimChange={onSimChange}
             allowDuo
+            onSelectComponent={handleSelectComponent}
             title={`Live Preview — ${unit === "player" ? "Player Frame" : unit === "target" ? "Target Frame" : "Focus Frame"}`}
           />
 
@@ -461,6 +492,7 @@ export const MainFramesPanel: React.FC<Props> = ({
           }
         />
         {/* Left Text */}
+        <div id="sec-text-left" style={{ scrollMarginTop: 14 }}>
         <DualRow
           left={
             <EuiDropdown
@@ -480,6 +512,7 @@ export const MainFramesPanel: React.FC<Props> = ({
             />
           }
         />
+        </div>
         {s.leftTextContent === "custom" && (
           <DualRow
             left={
@@ -532,6 +565,7 @@ export const MainFramesPanel: React.FC<Props> = ({
         />
 
         {/* Right Text */}
+        <div id="sec-text-right" style={{ scrollMarginTop: 14 }}>
         <DualRow
           left={
             <EuiDropdown
@@ -551,6 +585,7 @@ export const MainFramesPanel: React.FC<Props> = ({
             />
           }
         />
+        </div>
         {s.rightTextContent === "custom" && (
           <DualRow
             left={
@@ -603,6 +638,7 @@ export const MainFramesPanel: React.FC<Props> = ({
         />
 
         {/* Center Text */}
+        <div id="sec-text-center" style={{ scrollMarginTop: 14 }}>
         <DualRow
           left={
             <EuiDropdown
@@ -622,6 +658,7 @@ export const MainFramesPanel: React.FC<Props> = ({
             />
           }
         />
+        </div>
         <DualRow
           left={
             <EuiDropdown
@@ -1334,7 +1371,12 @@ export const MainFramesPanel: React.FC<Props> = ({
               disabled={pStyle === "none"}
               value={s.portraitMode ?? "2d"}
               options={PORTRAIT_ART_OPTIONS}
-              onChange={(v) => set("portraitMode", v)}
+              onChange={(v) => {
+                set("portraitMode", v);
+                if (v !== "class" && sim.jiberishIconPack !== "none") {
+                  onSimChange({ jiberishIconPack: "none" });
+                }
+              }}
             />
           }
         />
@@ -1424,6 +1466,33 @@ export const MainFramesPanel: React.FC<Props> = ({
         )}
         <DualRow
           left={
+            <EuiDropdown
+              label="Stile Icone Portrait"
+              hint="EllesmereUI + JiberishIcons — mostrato direttamente nel portrait"
+              disabled={pStyle === "none"}
+              value={
+                s.portraitMode === "class"
+                  ? (s.classThemeStyle ?? "glyph")
+                  : sim.jiberishIconPack !== "none"
+                    ? sim.jiberishIconPack
+                    : "none"
+              }
+              options={[
+                { value: "none", label: "Nessuna (Usa Portrait 2D / 3D)" },
+                ...CLASS_THEME_SUB_OPTIONS,
+              ]}
+              onChange={(v) => {
+                if (v === "none") {
+                  onUpdateUnit(unit, { portraitMode: "2d" });
+                  onSimChange({ jiberishIconPack: "none" });
+                } else {
+                  onUpdateUnit(unit, { portraitMode: "class", classThemeStyle: v });
+                  onSimChange({ jiberishIconPack: "none" });
+                }
+              }}
+            />
+          }
+          right={
             <EuiToggle
               label="Mirror Portrait"
               disabled={pStyle === "none"}
@@ -1431,24 +1500,18 @@ export const MainFramesPanel: React.FC<Props> = ({
               onChange={(v) => set("portraitMirror", v)}
             />
           }
-          right={
-            s.portraitMode === "class" ? (
-              <EuiDropdown
-                label="Class Icon Theme"
-                value={s.classThemeStyle ?? "modern"}
-                options={CLASS_THEME_SUB_OPTIONS}
-                onChange={(v) => set("classThemeStyle", v)}
-              />
-            ) : (
-              <EuiDropdown
-                label="Non-Player Fallback"
-                disabled={pStyle === "none"}
-                value={s.portraitNonPlayer ?? "2d"}
-                options={PORTRAIT_NONPLAYER_OPTIONS}
-                onChange={(v) => set("portraitNonPlayer", v)}
-              />
-            )
+        />
+        <DualRow
+          left={
+            <EuiDropdown
+              label="Non-Player Fallback"
+              disabled={pStyle === "none"}
+              value={s.portraitNonPlayer ?? "2d"}
+              options={PORTRAIT_NONPLAYER_OPTIONS}
+              onChange={(v) => set("portraitNonPlayer", v)}
+            />
           }
+          right={<div />}
         />
       </RowsGroup>
 
